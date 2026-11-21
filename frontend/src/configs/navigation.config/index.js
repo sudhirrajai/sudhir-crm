@@ -1,0 +1,80 @@
+import {
+    NAV_ITEM_TYPE_TITLE,
+    NAV_ITEM_TYPE_ITEM,
+} from '@/constants/navigation.constant'
+
+const navigationConfig = [
+    {
+        key: 'home',
+        path: '/home',
+        title: 'Dashboard',
+        translateKey: 'nav.home',
+        icon: 'home',
+        type: NAV_ITEM_TYPE_ITEM,
+        authority: [],
+        subMenu: [],
+    },
+    {
+        key: 'crmGroup',
+        path: '',
+        title: 'Freelance Workspace',
+        translateKey: 'nav.crmGroup',
+        icon: '',
+        type: NAV_ITEM_TYPE_TITLE,
+        authority: [],
+        subMenu: [
+            {
+                key: 'invoices',
+                path: '/invoices',
+                title: 'Invoices',
+                translateKey: 'nav.invoices',
+                icon: 'invoices',
+                type: NAV_ITEM_TYPE_ITEM,
+                authority: [],
+                subMenu: [],
+            },
+            {
+                key: 'pipelines',
+                path: '/pipelines',
+                title: 'Pipelines & Deals',
+                translateKey: 'nav.pipelines',
+                icon: 'pipelines',
+                type: NAV_ITEM_TYPE_ITEM,
+                authority: [],
+                subMenu: [],
+            },
+            {
+                key: 'clients',
+                path: '/clients',
+                title: 'Clients',
+                translateKey: 'nav.clients',
+                icon: 'clients',
+                type: NAV_ITEM_TYPE_ITEM,
+                authority: [],
+                subMenu: [],
+            },
+            {
+                key: 'projects',
+                path: '/projects',
+                title: 'Projects',
+                translateKey: 'nav.projects',
+                icon: 'projects',
+                type: NAV_ITEM_TYPE_ITEM,
+                authority: [],
+                subMenu: [],
+            },
+            {
+                key: 'currencies',
+                path: '/currencies',
+                title: 'Currency Usage',
+                translateKey: 'nav.currencies',
+                icon: 'currencies',
+                type: NAV_ITEM_TYPE_ITEM,
+                authority: [],
+                subMenu: [],
+            },
+        ],
+    },
+]
+
+export default navigationConfig

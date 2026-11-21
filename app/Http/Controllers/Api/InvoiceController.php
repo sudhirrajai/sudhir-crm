@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Invoice;
+use App\Models\Currency;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class InvoiceController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $query = Invoice::with(['client:id,name,company_name,email,currency_code', 'project:id,name', 'items']);
+
+        if ($request->has('client_id')) {
+            $query->where('client_id', $request->client_id);
+        }
+
+        if ($request->has('status') && $request->status) {
+            $query->where('status', $request->status);
+        }
+
+        $invoices = $query->orderBy('issue_date', 'desc')->get();
+        return response()->json($invoices);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'client_id' => 'required|exists:clients,id',
+            'project_id' => 'nullable|exists:projects,id',
+            'invoice_number' => 'nullable|string|unique:invoices,invoice_number',
+            'currency_code' => 'required|string|max:10',
+            'issue_date' => 'required|date',
+            'due_date' => 'required|date|after_or_equal:issue_date',
+            'tax_rate' => 'nullable|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'status' => 'required|in:draft,sent,paid,overdue,cancelled',
+            'payment_method' => 'nullable|string|max:50',
+            'notes' => 'nullable|string',
+            'items' => 'required|array|min:1',
+            'items.*.description' => 'required|string',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit_price' => 'required|numeric|min:0',
+        ]);
+
+        $currency = Currency::where('code', $validated['currency_code'])->first();
+        $currencySymbol = $currency ? $currency->symbol : '$';
+
+        $invoiceNumber = $validated['invoice_number'] ?? 'INV-' . date('Y') . '-' . str_pad(Invoice::count() + 1, 4, '0', STR_PAD_LEFT);
+
+        $subtotal = 0;
+        foreach ($validated['items'] as $item) {
+            $subtotal += round($item['quantity'] * $item['unit_price'], 2);
+        }
+
+        $taxRate = $validated['tax_rate'] ?? 0;
+        $discount = $validated['discount'] ?? 0;
+        $taxAmount = round(($subtotal - $discount) * ($taxRate / 100), 2);
+        $total = max(0, $subtotal - $discount + $taxAmount);
+
+        return DB::transaction(function () use ($validated, $invoiceNumber, $currencySymbol, $subtotal, $taxRate, $taxAmount, $discount, $total) {
+            $invoice = Invoice::create([
+                'invoice_number' => $invoiceNumber,
+                'client_id' => $validated['client_id'],
+                'project_id' => $validated['project_id'] ?? null,
+                'currency_code' => $validated['currency_code'],
+                'currency_symbol' => $currencySymbol,
+                'issue_date' => $validated['issue_date'],
+                'due_date' => $validated['due_date'],
+                'subtotal' => $subtotal,
+                'tax_rate' => $taxRate,
+                'tax_amount' => $taxAmount,
+                'discount' => $discount,
+                'total' => $total,
+                'status' => $validated['status'],
+                'payment_method' => $validated['payment_method'] ?? null,
+                'paid_at' => $validated['status'] === 'paid' ? now() : null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            foreach ($validated['items'] as $item) {
+                $itemTotal = round($item['quantity'] * $item['unit_price'], 2);
+                $invoice->items()->create([
+                    'description' => $item['description'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                    'total' => $itemTotal,
+                ]);
+            }
+
+            $invoice->load(['client', 'project', 'items']);
+            return response()->json($invoice, 201);
+        });
+    }
+
+    public function show(Invoice $invoice): JsonResponse
+    {
+        $invoice->load(['client', 'project', 'items']);
+        return response()->json($invoice);
+    }
+
+    public function update(Request $request, Invoice $invoice): JsonResponse
+    {
+        $validated = $request->validate([
+            'client_id' => 'required|exists:clients,id',
+            'project_id' => 'nullable|exists:projects,id',
+            'invoice_number' => 'required|string|unique:invoices,invoice_number,' . $invoice->id,
+            'currency_code' => 'required|string|max:10',
+            'issue_date' => 'required|date',
+            'due_date' => 'required|date|after_or_equal:issue_date',
+            'tax_rate' => 'nullable|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'status' => 'required|in:draft,sent,paid,overdue,cancelled',
+            'payment_method' => 'nullable|string|max:50',
+            'notes' => 'nullable|string',
+            'items' => 'required|array|min:1',
+            'items.*.description' => 'required|string',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit_price' => 'required|numeric|min:0',
+        ]);
+
+        $currency = Currency::where('code', $validated['currency_code'])->first();
+        $currencySymbol = $currency ? $currency->symbol : '$';
+
+        $subtotal = 0;
+        foreach ($validated['items'] as $item) {
+            $subtotal += round($item['quantity'] * $item['unit_price'], 2);
+        }
+
+        $taxRate = $validated['tax_rate'] ?? 0;
+        $discount = $validated['discount'] ?? 0;
+        $taxAmount = round(($subtotal - $discount) * ($taxRate / 100), 2);
+        $total = max(0, $subtotal - $discount + $taxAmount);
+
+        return DB::transaction(function () use ($invoice, $validated, $currencySymbol, $subtotal, $taxRate, $taxAmount, $discount, $total) {
+            $invoice->update([
+                'client_id' => $validated['client_id'],
+                'project_id' => $validated['project_id'] ?? null,
+                'currency_code' => $validated['currency_code'],
+                'currency_symbol' => $currencySymbol,
+                'issue_date' => $validated['issue_date'],
+                'due_date' => $validated['due_date'],
+                'subtotal' => $subtotal,
+                'tax_rate' => $taxRate,
+                'tax_amount' => $taxAmount,
+                'discount' => $discount,
+                'total' => $total,
+                'status' => $validated['status'],
+                'payment_method' => $validated['payment_method'] ?? null,
+                'paid_at' => $validated['status'] === 'paid' ? ($invoice->paid_at ?? now()) : null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $invoice->items()->delete();
+            foreach ($validated['items'] as $item) {
+                $itemTotal = round($item['quantity'] * $item['unit_price'], 2);
+                $invoice->items()->create([
+                    'description' => $item['description'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                    'total' => $itemTotal,
+                ]);
+            }
+
+            $invoice->load(['client', 'project', 'items']);
+            return response()->json($invoice);
+        });
+    }
+
+    public function markAsPaid(Invoice $invoice): JsonResponse
+    {
+        $invoice->update([
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+        return response()->json($invoice);
+    }
+
+    public function destroy(Invoice $invoice): JsonResponse
+    {
+        $invoice->delete();
+        return response()->json(['message' => 'Invoice deleted successfully']);
+    }
+}

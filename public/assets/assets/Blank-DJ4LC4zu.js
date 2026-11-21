@@ -1,0 +1,1 @@
+import{j as a,B as e}from"./index-Br1l4kuV.js";import{L as s}from"./LayoutBase-Cd6zp5o5.js";const x=({children:l})=>a.jsx(s,{type:e,className:"app-layout-blank flex flex-auto flex-col h-[100vh]",children:a.jsx("div",{className:"flex min-w-0 w-full flex-1",children:l})});export{x as default};
