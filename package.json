@@ -8,10 +8,10 @@
         "dev:frontend": "npm --prefix frontend run dev",
         "dev:backend": "php artisan serve",
         "build": "npm --prefix frontend run build && npm run sync:assets",
-        "sync:assets": "powershell -Command \"Copy-Item -Path 'frontend/build/assets' -Destination 'public/assets' -Recurse -Force; Copy-Item -Path 'frontend/public/img' -Destination 'public/img' -Recurse -Force\"",
+        "sync:assets": "powershell -Command \"Copy-Item -Path 'frontend/build/assets/*' -Destination 'public/assets' -Recurse -Force; Copy-Item -Path 'frontend/public/img' -Destination 'public/img' -Recurse -Force; Copy-Item -Path 'frontend/build/index.html' -Destination 'public/index.html' -Force\"",
         "seed": "php artisan migrate:fresh --seed"
     },
     "devDependencies": {
-        "concurrently": "^9.2.5"
+        "concurrently": "^9.1.2"
     }
 }
