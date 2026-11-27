@@ -77,6 +77,25 @@ const PicaLayout = ({ children }) => {
         }
     }
 
+    // Sync mobile drawer state with html.sidebar-open for scrim & slide-in
+    useEffect(() => {
+        if (drawerOpen) {
+            document.documentElement.classList.add('sidebar-open')
+        } else {
+            document.documentElement.classList.remove('sidebar-open')
+        }
+        return () => {
+            document.documentElement.classList.remove('sidebar-open')
+        }
+    }, [drawerOpen])
+
+    // Auto-close mobile drawer and popovers on route navigation
+    useEffect(() => {
+        setDrawerOpen(false)
+        setNotesMenuOpen(false)
+        setMeMenuOpen(false)
+    }, [location.pathname])
+
     // Load top-level badge counts
     useEffect(() => {
         apiGetDashboard().then((res) => {
@@ -198,10 +217,20 @@ const PicaLayout = ({ children }) => {
                     id="sidebar" 
                     aria-label="Main navigation"
                 >
-                    <NavLink to="/dashboard-crm" className="brand">
-                        <span className="brand-mark" aria-hidden="true" />
-                        <span>Pica Studio</span>
-                    </NavLink>
+                    <div className="row between" style={{ paddingRight: 'var(--s-3)' }}>
+                        <NavLink to="/dashboard-crm" className="brand" onClick={() => setDrawerOpen(false)}>
+                            <span className="brand-mark" aria-hidden="true" />
+                            <span>Pica Studio</span>
+                        </NavLink>
+                        <button
+                            type="button"
+                            className="icon-btn icon-btn--sm sidebar-close-btn"
+                            onClick={() => setDrawerOpen(false)}
+                            aria-label="Close navigation"
+                        >
+                            <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                        </button>
+                    </div>
 
                     <nav className="nav" aria-label="Main">
                         <p className="nav-label">Overview</p>
@@ -317,6 +346,15 @@ const PicaLayout = ({ children }) => {
                             <svg className="icon" aria-hidden="true"><use href="#i-currency"/></svg>
                             <span>Currencies</span>
                         </NavLink>
+
+                        <NavLink 
+                            to="/settings" 
+                            className="nav-link"
+                            aria-current={isCurrent('/settings') ? 'page' : undefined}
+                        >
+                            <svg className="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+                            <span>Settings &amp; AI</span>
+                        </NavLink>
                     </nav>
 
                     <div className="sidebar-foot">
@@ -373,6 +411,12 @@ const PicaLayout = ({ children }) => {
                                         ? 'VPS Hosting & Margin'
                                         : location.pathname === '/currencies'
                                         ? 'Currencies'
+                                        : location.pathname === '/settings'
+                                        ? 'Settings & AI'
+                                        : location.pathname.startsWith('/project/')
+                                        ? 'Project Details'
+                                        : location.pathname.startsWith('/invoice/')
+                                        ? 'Invoice Details'
                                         : 'CRM Dashboard'}
                                 </li>
                             </ol>
@@ -463,6 +507,21 @@ const PicaLayout = ({ children }) => {
                                     <NavLink to="/currencies" onClick={() => setMeMenuOpen(false)}>
                                         <svg className="icon" aria-hidden="true"><use href="#i-card"/></svg> Currency Settings
                                     </NavLink>
+                                    <NavLink to="/settings" onClick={() => setMeMenuOpen(false)}>
+                                        <svg className="icon" aria-hidden="true"><use href="#i-sliders"/></svg> Settings &amp; AI
+                                    </NavLink>
+                                    <button
+                                        type="button"
+                                        className="btn btn--plain"
+                                        style={{ width: '100%', justifyContent: 'flex-start', padding: 'var(--s-2) var(--s-3)', fontSize: 'var(--t-sm)', border: 'none' }}
+                                        onClick={() => {
+                                            toggleTheme()
+                                            setMeMenuOpen(false)
+                                        }}
+                                    >
+                                        <svg className="icon" aria-hidden="true"><use href={isDark ? '#i-sun' : '#i-moon'}/></svg>
+                                        {isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                                    </button>
                                     <hr style={{ margin: 'var(--s-1) 0', border: 'none', borderTop: '1px solid var(--border)' }} />
                                     <button
                                         type="button"
