@@ -1,26 +1,6 @@
-import { useState, useEffect } from 'react'
-import {
-    Card,
-    Button,
-    Input,
-    Badge,
-    Tag,
-    Dialog,
-    Spinner,
-    toast,
-    Notification,
-} from '@/components/ui'
-import {
-    PiReceiptDuotone,
-    PiPlusBold,
-    PiEyeBold,
-    PiTrashBold,
-    PiCheckCircleBold,
-    PiPrinterBold,
-    PiCurrencyCircleDollarDuotone,
-    PiBuildingsBold,
-    PiFileTextBold,
-} from 'react-icons/pi'
+import { useState, useEffect, useMemo } from 'react'
+import { useNavigate } from 'react-router'
+import PicaSelect from '@/components/ui/PicaSelect'
 import {
     apiGetInvoices,
     apiGetClients,
@@ -32,27 +12,45 @@ import {
 } from '@/services/CrmService'
 
 const INVOICE_STATUSES = [
-    { key: 'ALL', label: 'All Invoices' },
-    { key: 'paid', label: 'Paid', badge: 'bg-emerald-500' },
-    { key: 'sent', label: 'Sent / Pending', badge: 'bg-blue-500' },
-    { key: 'overdue', label: 'Overdue', badge: 'bg-rose-500' },
-    { key: 'draft', label: 'Draft', badge: 'bg-gray-400' },
+    { key: 'ALL', label: 'All Statuses' },
+    { key: 'paid', label: 'Paid', statusCls: 'is-good' },
+    { key: 'sent', label: 'Sent / Pending', statusCls: 'is-wait' },
+    { key: 'overdue', label: 'Overdue', statusCls: 'is-alert' },
+    { key: 'draft', label: 'Draft', statusCls: 'is-open' },
+]
+
+const QUICK_CATEGORY_SUGGESTIONS = [
+    'Web & App Development',
+    'VPS Cloud Server Hosting',
+    'Shared Web Hosting',
+    'Monthly Maintenance Retainer',
+    'Domain & SSL Management',
+    'DevOps & Cloud Architecture',
+    'Tech Consulting & Code Audit',
+    'API Integration & Automation',
 ]
 
 const Invoices = () => {
+    const navigate = useNavigate()
     const [invoices, setInvoices] = useState([])
     const [clients, setClients] = useState([])
     const [projects, setProjects] = useState([])
     const [currencies, setCurrencies] = useState([])
+    const [baseCurrency, setBaseCurrency] = useState(null)
     const [loading, setLoading] = useState(true)
+
+    // Filters
     const [statusFilter, setStatusFilter] = useState('ALL')
     const [currencyFilter, setCurrencyFilter] = useState('ALL')
+    const [searchFilter, setSearchFilter] = useState('')
 
     // Modal state for Create Invoice
     const [createDialogOpen, setCreateDialogOpen] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
     const [formData, setFormData] = useState({
         client_id: '',
         project_id: '',
+        category: 'Web & App Development',
         invoice_number: '',
         currency_code: 'USD',
         issue_date: new Date().toISOString().split('T')[0],
@@ -60,12 +58,33 @@ const Invoices = () => {
         tax_rate: 0,
         discount: 0,
         status: 'sent',
-        payment_method: 'Bank Transfer / Wire',
-        notes: 'Payment is due within payment terms. Please include the invoice number in the transfer description.',
-        items: [
-            { description: 'Frontend Development & API Integration', quantity: 1, unit_price: 2500 },
-        ],
+        payment_method: 'Direct Bank Wire / UPI / Stripe',
+        notes: 'Thank you for your business. Please remit payment by the due date.',
+        items: [{ description: '', quantity: 1, unit_price: 0 }],
     })
+
+    // Hourly Rate Helper
+    const [showHourlyHelper, setShowHourlyHelper] = useState(false)
+    const [hourlyTab, setHourlyTab] = useState('total_hours') // 'total_hours' | 'tasks' | 'date_range'
+    const [hourlyRate, setHourlyRate] = useState(50)
+    const [totalHoursInput, setTotalHoursInput] = useState(10)
+    const [hourlyScope, setHourlyScope] = useState('Deliverables & Software Development')
+
+    // Task-based hours state
+    const [taskItems, setTaskItems] = useState([
+        { title: 'Core Feature Development', hours: 6 },
+        { title: 'API Integration & Testing', hours: 4 },
+    ])
+
+    // Date range & daily hours state
+    const [rangeStartDate, setRangeStartDate] = useState(
+        new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0]
+    )
+    const [rangeEndDate, setRangeEndDate] = useState(
+        new Date().toISOString().split('T')[0]
+    )
+    const [dailyHours, setDailyHours] = useState(4)
+    const [excludeWeekends, setExcludeWeekends] = useState(true)
 
     // Modal state for View/Print Invoice
     const [previewInvoice, setPreviewInvoice] = useState(null)
@@ -79,17 +98,19 @@ const Invoices = () => {
                 apiGetProjects(),
                 apiGetCurrencies(),
             ])
-            setInvoices(invResp)
-            setClients(clientResp)
-            setProjects(projResp)
-            setCurrencies(currResp)
+            setInvoices(Array.isArray(invResp) ? invResp : (invResp?.invoices || invResp?.data || []))
+            setClients(Array.isArray(clientResp) ? clientResp : (clientResp?.clients || clientResp?.data || []))
+            setProjects(Array.isArray(projResp) ? projResp : (projResp?.projects || projResp?.data || []))
+
+            if (currResp && currResp.currencies) {
+                setCurrencies(currResp.currencies)
+                setBaseCurrency(currResp.base_currency)
+            } else if (Array.isArray(currResp)) {
+                setCurrencies(currResp)
+                setBaseCurrency(currResp.find((c) => c.is_default) || currResp[0])
+            }
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    Failed to fetch invoices
-                </Notification>,
-            )
+            console.error('Failed to fetch invoices', err)
         } finally {
             setLoading(false)
         }
@@ -101,96 +122,206 @@ const Invoices = () => {
 
     const handleClientChange = (clientId) => {
         const client = clients.find((c) => String(c.id) === String(clientId))
-        setFormData({
-            ...formData,
+        setFormData((prev) => ({
+            ...prev,
             client_id: clientId,
-            currency_code: client?.currency_code || formData.currency_code,
-        })
+            currency_code: client?.currency_code || prev.currency_code,
+            project_id: '',
+        }))
     }
 
+    const handleProjectChange = (projectId) => {
+        const project = projects.find((p) => String(p.id) === String(projectId))
+        if (project) {
+            const isHourly = project.billing_type === 'hourly'
+            const rate = parseFloat(project.rate) || 0
+            if (rate > 0) setHourlyRate(rate)
+            setHourlyScope(`${project.name} - Deliverables`)
+
+            setFormData((prev) => ({
+                ...prev,
+                project_id: projectId,
+                currency_code: project.currency_code || prev.currency_code,
+                category: project.name,
+                items:
+                    prev.items.length === 1 && !prev.items[0].description
+                        ? [
+                              {
+                                  description: isHourly
+                                      ? `${project.name} - Hourly Development Tasks`
+                                      : `${project.name} - Project Deliverable / Milestone`,
+                                  quantity: isHourly ? 10 : 1,
+                                  unit_price: rate,
+                              },
+                          ]
+                        : prev.items,
+            }))
+            if (isHourly) setShowHourlyHelper(true)
+        } else {
+            setFormData((prev) => ({ ...prev, project_id: '' }))
+        }
+    }
+
+    // Hourly Calculator Handlers
+    const handleApplyTotalHours = () => {
+        const rate = parseFloat(hourlyRate) || 0
+        const hrs = parseFloat(totalHoursInput) || 0
+        const desc = `${hourlyScope || 'Project Work'} (${hrs} hrs @ ${formData.currency_code} ${rate}/hr)`
+
+        setFormData((prev) => ({
+            ...prev,
+            items: [
+                ...prev.items.filter((item) => item.description.trim() !== ''),
+                {
+                    description: desc,
+                    quantity: hrs,
+                    unit_price: rate,
+                },
+            ],
+        }))
+    }
+
+    const handleApplyTaskHours = () => {
+        const rate = parseFloat(hourlyRate) || 0
+        const validTasks = taskItems.filter((t) => t.title.trim() && parseFloat(t.hours) > 0)
+        if (validTasks.length === 0) return
+
+        const newItems = validTasks.map((t) => ({
+            description: `${t.title} (${t.hours} hrs @ ${formData.currency_code} ${rate}/hr)`,
+            quantity: parseFloat(t.hours),
+            unit_price: rate,
+        }))
+
+        setFormData((prev) => ({
+            ...prev,
+            items: [
+                ...prev.items.filter((item) => item.description.trim() !== ''),
+                ...newItems,
+            ],
+        }))
+    }
+
+    const calculatedDays = useMemo(() => {
+        if (!rangeStartDate || !rangeEndDate) return 0
+        const start = new Date(rangeStartDate)
+        const end = new Date(rangeEndDate)
+        if (start > end) return 0
+
+        let count = 0
+        const cur = new Date(start)
+        while (cur <= end) {
+            const day = cur.getDay()
+            if (!excludeWeekends || (day !== 0 && day !== 6)) {
+                count++
+            }
+            cur.setDate(cur.getDate() + 1)
+        }
+        return count
+    }, [rangeStartDate, rangeEndDate, excludeWeekends])
+
+    const calculatedTotalHours = calculatedDays * (parseFloat(dailyHours) || 0)
+
+    const handleApplyDateRangeHours = () => {
+        const rate = parseFloat(hourlyRate) || 0
+        const desc = `${hourlyScope || 'Project Work'} - Period: ${rangeStartDate} to ${rangeEndDate} (${calculatedDays} days @ ${dailyHours} hrs/day = ${calculatedTotalHours} hrs)`
+
+        setFormData((prev) => ({
+            ...prev,
+            items: [
+                ...prev.items.filter((item) => item.description.trim() !== ''),
+                {
+                    description: desc,
+                    quantity: calculatedTotalHours,
+                    unit_price: rate,
+                },
+            ],
+        }))
+    }
+
+    // Dynamic line item controls
     const handleAddItem = () => {
-        setFormData({
-            ...formData,
-            items: [...formData.items, { description: '', quantity: 1, unit_price: 0 }],
-        })
+        setFormData((prev) => ({
+            ...prev,
+            items: [
+                ...prev.items,
+                { description: '', quantity: 1, unit_price: 0 },
+            ],
+        }))
     }
 
     const handleRemoveItem = (index) => {
         if (formData.items.length <= 1) return
-        const newItems = formData.items.filter((_, i) => i !== index)
-        setFormData({ ...formData, items: newItems })
+        setFormData((prev) => ({
+            ...prev,
+            items: prev.items.filter((_, i) => i !== index),
+        }))
     }
 
     const handleItemChange = (index, field, value) => {
         const newItems = [...formData.items]
         newItems[index][field] = value
-        setFormData({ ...formData, items: newItems })
+        setFormData((prev) => ({ ...prev, items: newItems }))
     }
 
-    const calculateSubtotal = () => {
-        return formData.items.reduce((sum, item) => {
-            const qty = parseFloat(item.quantity) || 0
-            const price = parseFloat(item.unit_price) || 0
-            return sum + qty * price
-        }, 0)
-    }
+    // Financial calculations
+    const subtotal = formData.items.reduce((sum, item) => {
+        const qty = parseFloat(item.quantity) || 0
+        const price = parseFloat(item.unit_price) || 0
+        return sum + qty * price
+    }, 0)
 
-    const subtotal = calculateSubtotal()
     const discount = parseFloat(formData.discount) || 0
     const taxRate = parseFloat(formData.tax_rate) || 0
     const taxAmount = Math.round((subtotal - discount) * (taxRate / 100) * 100) / 100
     const totalDue = Math.max(0, subtotal - discount + taxAmount)
 
+    // Base currency conversion calculation
+    const baseCode = baseCurrency?.code || 'INR'
+    const baseSymbol = baseCurrency?.symbol || '₹'
+    const selectedCurrencyObj = currencies.find((c) => c.code === formData.currency_code)
+    const currencySymbol = selectedCurrencyObj?.symbol || '$'
+    const exchangeRateToBase = selectedCurrencyObj ? parseFloat(selectedCurrencyObj.exchange_rate) : 1.0
+    const convertedTotalBase = totalDue * exchangeRateToBase
+
     const handleOpenCreate = () => {
         const invNum = `INV-${new Date().getFullYear()}-${String(invoices.length + 1).padStart(4, '0')}`
+        const initialClient = clients[0]
         setFormData({
-            client_id: clients[0]?.id || '',
+            client_id: initialClient?.id || '',
             project_id: '',
+            category: 'Web & App Development',
             invoice_number: invNum,
-            currency_code: clients[0]?.currency_code || 'USD',
+            currency_code: initialClient?.currency_code || 'USD',
             issue_date: new Date().toISOString().split('T')[0],
             due_date: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
             tax_rate: 0,
             discount: 0,
             status: 'sent',
-            payment_method: 'Direct Bank Wire / Stripe',
+            payment_method: 'Direct Bank Wire / UPI / Stripe',
             notes: 'Thank you for your business. Please remit payment by the due date.',
-            items: [
-                { description: 'Freelance Software Engineering Deliverables', quantity: 1, unit_price: 3500 },
-            ],
+            items: [{ description: '', quantity: 1, unit_price: 0 }],
         })
+        setShowHourlyHelper(false)
         setCreateDialogOpen(true)
     }
 
     const handleSaveInvoice = async (e) => {
         e.preventDefault()
         try {
+            setSubmitting(true)
             await apiCreateInvoice(formData)
-            toast.push(
-                <Notification type="success" title="Success">
-                    Invoice created successfully!
-                </Notification>,
-            )
             setCreateDialogOpen(false)
             fetchAll()
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    {err?.response?.data?.message || 'Failed to create invoice'}
-                </Notification>,
-            )
+            alert(err?.response?.data?.message || 'Failed to create invoice')
+        } finally {
+            setSubmitting(false)
         }
     }
 
     const handleMarkPaid = async (id) => {
         try {
             await apiMarkInvoicePaid(id)
-            toast.push(
-                <Notification type="success" title="Marked as Paid">
-                    Invoice status updated to Paid!
-                </Notification>,
-            )
             fetchAll()
         } catch (err) {
             console.error(err)
@@ -201,529 +332,871 @@ const Invoices = () => {
         if (!window.confirm('Delete this invoice?')) return
         try {
             await apiDeleteInvoice(id)
-            toast.push(
-                <Notification type="success" title="Deleted">
-                    Invoice deleted
-                </Notification>,
-            )
             fetchAll()
         } catch (err) {
             console.error(err)
         }
     }
 
-    const filteredInvoices = invoices.filter((inv) => {
-        const matchesStatus = statusFilter === 'ALL' || inv.status === statusFilter
-        const matchesCurr = currencyFilter === 'ALL' || inv.currency_code === currencyFilter
-        return matchesStatus && matchesCurr
-    })
+    const filteredInvoices = useMemo(() => {
+        return (Array.isArray(invoices) ? invoices : []).filter((inv) => {
+            const matchesStatus = statusFilter === 'ALL' || inv.status === statusFilter
+            const matchesCurr = currencyFilter === 'ALL' || inv.currency_code === currencyFilter
+            const matchesSearch =
+                !searchFilter ||
+                inv.invoice_number.toLowerCase().includes(searchFilter.toLowerCase()) ||
+                (inv.category && inv.category.toLowerCase().includes(searchFilter.toLowerCase())) ||
+                (inv.client?.name && inv.client.name.toLowerCase().includes(searchFilter.toLowerCase())) ||
+                (inv.client?.company_name && inv.client.company_name.toLowerCase().includes(searchFilter.toLowerCase()))
+            return matchesStatus && matchesCurr && matchesSearch
+        })
+    }, [invoices, statusFilter, currencyFilter, searchFilter])
 
-    const invoiceStatusBadge = (status) => {
-        switch (status) {
-            case 'paid':
-                return <Badge className="bg-emerald-500" content="Paid" />
-            case 'sent':
-                return <Badge className="bg-blue-500" content="Sent" />
-            case 'overdue':
-                return <Badge className="bg-rose-500" content="Overdue" />
-            default:
-                return <Badge className="bg-gray-400" content={status} />
-        }
-    }
+    // KPI sums
+    const outstandingTotal = invoices
+        .filter((i) => i.status === 'sent')
+        .reduce((sum, i) => sum + Number(i.total || 0), 0)
+    const overdueTotal = invoices
+        .filter((i) => i.status === 'overdue')
+        .reduce((sum, i) => sum + Number(i.total || 0), 0)
+    const paidTotal = invoices
+        .filter((i) => i.status === 'paid')
+        .reduce((sum, i) => sum + Number(i.total || 0), 0)
 
     return (
-        <div className="flex flex-col gap-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            {/* Pica Page Head */}
+            <div className="page-head">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <PiReceiptDuotone className="text-primary-600 text-2xl" /> Freelancer Multi-Currency Invoicing
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                        Issue professional itemized invoices in each client's local currency (USD, EUR, GBP, INR, etc.)
+                    <h1>Invoices</h1>
+                    <p className="lede">
+                        Client invoices for development deliverables, VPS servers, retainers and hourly contracts.
                     </p>
                 </div>
-                <Button variant="solid" onClick={handleOpenCreate} className="flex items-center gap-1.5">
-                    <PiPlusBold /> Create New Invoice
-                </Button>
+                <div className="page-actions">
+                    <button type="button" className="btn btn--primary" onClick={handleOpenCreate}>
+                        <svg className="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+                        New invoice
+                    </button>
+                </div>
             </div>
 
-            {/* Filter Bar */}
-            <Card className="p-4 border border-gray-200 dark:border-gray-700">
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-gray-500 uppercase">Status:</span>
+            {/* Pica KPI Grid */}
+            <div className="grid">
+                <section className="card card--accent kpi-card span-4 xl-12" aria-label="Outstanding">
+                    <div className="row between top">
+                        <div className="kpi">
+                            <span className="kpi-label">Outstanding</span>
+                            <span className="kpi-value">${outstandingTotal.toLocaleString()}</span>
+                        </div>
+                        <span className="kpi-icon"><svg className="icon" aria-hidden="true"><use href="#i-invoice"/></svg></span>
+                    </div>
+                    <div className="kpi-foot">
+                        <span className="delta is-up">{invoices.filter((i) => i.status === 'sent').length}</span>
+                        <span className="kpi-note">invoices pending remittance</span>
+                    </div>
+                </section>
+
+                <section className="card kpi-card span-4 xl-12" aria-label="Overdue">
+                    <div className="row between top">
+                        <div className="kpi">
+                            <span className="kpi-label">Overdue</span>
+                            <span className="kpi-value">${overdueTotal.toLocaleString()}</span>
+                        </div>
+                        <span className="kpi-icon"><svg className="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+                    </div>
+                    <div className="kpi-foot">
+                        <span className="delta is-down">{invoices.filter((i) => i.status === 'overdue').length}</span>
+                        <span className="kpi-note">invoices past due date</span>
+                    </div>
+                </section>
+
+                <section className="card kpi-card span-4 xl-12" aria-label="Paid, last 30 days">
+                    <div className="row between top">
+                        <div className="kpi">
+                            <span className="kpi-label">Paid Revenue</span>
+                            <span className="kpi-value">${paidTotal.toLocaleString()}</span>
+                        </div>
+                        <span className="kpi-icon"><svg className="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                    </div>
+                    <div className="kpi-foot">
+                        <span className="delta is-up">{invoices.filter((i) => i.status === 'paid').length}</span>
+                        <span className="kpi-note">settled in full</span>
+                    </div>
+                </section>
+            </div>
+
+            {/* Invoices List Card */}
+            <section className="card mt-6" aria-label="Invoices">
+                <div className="toolbar">
+                    <div className="chips" role="group" aria-label="Filter by status">
                         {INVOICE_STATUSES.map((st) => (
-                            <Tag
+                            <button
                                 key={st.key}
-                                className={`cursor-pointer capitalize text-xs ${
-                                    statusFilter === st.key ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800'
-                                }`}
+                                type="button"
+                                className="chip"
+                                aria-pressed={statusFilter === st.key}
                                 onClick={() => setStatusFilter(st.key)}
                             >
                                 {st.label}
-                            </Tag>
+                            </button>
                         ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-gray-500 uppercase">Currency:</span>
-                        <Tag
-                            className={`cursor-pointer text-xs ${currencyFilter === 'ALL' ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
+                    <label className="search" style={{ marginLeft: 'auto' }}>
+                        <svg className="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                        <span className="sr-only">Search invoices</span>
+                        <input
+                            type="search"
+                            placeholder="Search invoices…"
+                            value={searchFilter}
+                            onChange={(e) => setSearchFilter(e.target.value)}
+                        />
+                    </label>
+
+                    <div className="chips" role="group" aria-label="Filter by currency">
+                        <button
+                            type="button"
+                            className="chip"
+                            aria-pressed={currencyFilter === 'ALL'}
                             onClick={() => setCurrencyFilter('ALL')}
                         >
-                            All
-                        </Tag>
-                        {currencies.map((curr) => (
-                            <Tag
+                            All Currencies
+                        </button>
+                        {(Array.isArray(currencies) ? currencies : []).map((curr) => (
+                            <button
                                 key={curr.code}
-                                className={`cursor-pointer text-xs ${currencyFilter === curr.code ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
+                                type="button"
+                                className="chip"
+                                aria-pressed={currencyFilter === curr.code}
                                 onClick={() => setCurrencyFilter(curr.code)}
                             >
-                                {curr.symbol} {curr.code}
-                            </Tag>
+                                {curr.code}
+                            </button>
                         ))}
                     </div>
-                </div>
-            </Card>
 
-            {/* Invoices List Table */}
-            <Card className="border border-gray-200 dark:border-gray-700 overflow-hidden">
-                {loading ? (
-                    <div className="flex h-64 items-center justify-center">
-                        <Spinner size={36} />
+                    <span className="toolbar-end t-sm t-3">
+                        <span className="num">{filteredInvoices.length}</span> invoices
+                    </span>
+                </div>
+
+                {loading && invoices.length === 0 ? (
+                    <div style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                        <div className="spinner" style={{ margin: '0 auto var(--s-3)' }}></div>
+                        <p className="t-sm t-3">Loading invoices…</p>
                     </div>
                 ) : filteredInvoices.length === 0 ? (
-                    <div className="text-center py-16 text-gray-500 text-sm">
-                        No invoices match the selected filters.
+                    <div style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                        <p className="t-sm t-3">No invoices match your filters.</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm text-gray-600 dark:text-gray-300">
-                            <thead className="bg-gray-50 dark:bg-gray-800/60 text-xs uppercase font-semibold text-gray-500 border-b border-gray-200 dark:border-gray-700">
+                    <div className="table-scroll">
+                        <table className="table">
+                            <thead>
                                 <tr>
-                                    <th className="px-6 py-3.5">Invoice #</th>
-                                    <th className="px-6 py-3.5">Client & Deliverable</th>
-                                    <th className="px-6 py-3.5">Issue Date</th>
-                                    <th className="px-6 py-3.5">Due Date</th>
-                                    <th className="px-6 py-3.5">Currency</th>
-                                    <th className="px-6 py-3.5">Total Amount</th>
-                                    <th className="px-6 py-3.5">Status</th>
-                                    <th className="px-6 py-3.5 text-right">Actions</th>
+                                    <th scope="col">Invoice #</th>
+                                    <th scope="col">Category / Service</th>
+                                    <th scope="col">Client</th>
+                                    <th scope="col">Issue / Due Date</th>
+                                    <th scope="col" className="num">Billed Amount</th>
+                                    <th scope="col" className="num">Net INR (₹)</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col" className="ta-r">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                                {filteredInvoices.map((inv) => (
-                                    <tr key={inv.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                                        <td className="px-6 py-4 font-bold text-gray-900 dark:text-gray-100">
-                                            {inv.invoice_number}
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="font-semibold text-gray-900 dark:text-gray-100">
-                                                {inv.client?.company_name || inv.client?.name}
-                                            </div>
-                                            {inv.project && (
-                                                <div className="text-xs text-gray-500 mt-0.5">
-                                                    Project: {inv.project.name}
+                            <tbody>
+                                {filteredInvoices.map((inv) => {
+                                    const invCurr = currencies.find((c) => c.code === inv.currency_code)
+                                    const invRate = invCurr ? parseFloat(invCurr.exchange_rate) : 1.0
+                                    const invBaseConverted = parseFloat(inv.total) * invRate
+                                    const isPaid = inv.status === 'paid'
+
+                                    return (
+                                        <tr key={inv.id}>
+                                            <td className="mono fw-6">
+                                                <button
+                                                    type="button"
+                                                    style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left', fontWeight: 600, color: 'inherit' }}
+                                                    onClick={() => navigate(`/invoice/${inv.id}`)}
+                                                    title="View & Print Invoice"
+                                                >
+                                                    {inv.invoice_number}
+                                                </button>
+                                            </td>
+                                            <td>
+                                                <span className="badge">{inv.category || 'Deliverables'}</span>
+                                            </td>
+                                            <td>
+                                                <span className="who">
+                                                    <span className="avatar avatar--sm avatar--ink">
+                                                        {(inv.client?.company_name || inv.client?.name || 'CL').substring(0, 2).toUpperCase()}
+                                                    </span>
+                                                    <span>
+                                                        <strong>{inv.client?.company_name || inv.client?.name || 'Client'}</strong>
+                                                        <small className="t-3">{inv.client?.email || ''}</small>
+                                                    </span>
+                                                </span>
+                                            </td>
+                                            <td className="mono t-xs">
+                                                <div>{new Date(inv.issue_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
+                                                <div className="t-3">Due: {new Date(inv.due_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</div>
+                                            </td>
+                                            <td className="num fw-6">
+                                                {inv.currency_code} {Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="num" style={{ color: 'var(--chart-ink)', fontWeight: 600 }}>
+                                                ₹{invBaseConverted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </td>
+                                            <td>
+                                                <span className={`status ${isPaid ? 'is-good' : inv.status === 'overdue' ? 'is-alert' : 'is-wait'}`}>
+                                                    {inv.status}
+                                                </span>
+                                            </td>
+                                            <td className="ta-r">
+                                                <div className="row gap-1" style={{ justifyContent: 'flex-end' }}>
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Open & Print Invoice"
+                                                        onClick={() => navigate(`/invoice/${inv.id}`)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-file"/></svg>
+                                                    </button>
+                                                    {!isPaid && (
+                                                        <button
+                                                            type="button"
+                                                            className="icon-btn icon-btn--sm"
+                                                            title="Mark as Paid"
+                                                            onClick={() => handleMarkPaid(inv.id)}
+                                                        >
+                                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-check"/></svg>
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Delete Invoice"
+                                                        onClick={() => handleDelete(inv.id)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                                    </button>
                                                 </div>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4 text-xs">
-                                            {new Date(inv.issue_date).toLocaleDateString()}
-                                        </td>
-                                        <td className="px-6 py-4 text-xs font-medium">
-                                            {new Date(inv.due_date).toLocaleDateString()}
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
-                                                {inv.currency_symbol} {inv.currency_code}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 font-bold text-gray-900 dark:text-gray-100">
-                                            {inv.currency_symbol}{Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            {invoiceStatusBadge(inv.status)}
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Button
-                                                    size="xs"
-                                                    variant="default"
-                                                    title="Preview Invoice"
-                                                    icon={<PiEyeBold />}
-                                                    onClick={() => setPreviewInvoice(inv)}
-                                                />
-                                                {inv.status !== 'paid' && (
-                                                    <Button
-                                                        size="xs"
-                                                        variant="default"
-                                                        className="text-emerald-600 hover:text-emerald-700"
-                                                        title="Mark as Paid"
-                                                        icon={<PiCheckCircleBold />}
-                                                        onClick={() => handleMarkPaid(inv.id)}
-                                                    />
-                                                )}
-                                                <Button
-                                                    size="xs"
-                                                    variant="default"
-                                                    className="text-rose-600 hover:text-rose-700"
-                                                    icon={<PiTrashBold />}
-                                                    onClick={() => handleDelete(inv.id)}
-                                                />
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
+                                            </td>
+                                        </tr>
+                                    )
+                                })}
                             </tbody>
                         </table>
                     </div>
                 )}
-            </Card>
+            </section>
 
-            {/* Create Invoice Dialog */}
-            <Dialog isOpen={createDialogOpen} onClose={() => setCreateDialogOpen(false)} width={760}>
-                <div className="p-2">
-                    <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1">
-                        Create Freelancer Invoice
-                    </h4>
-                    <p className="text-xs text-gray-500 mb-4">
-                        Add line items with automatic calculations in the client's chosen currency.
-                    </p>
-
-                    <form onSubmit={handleSaveInvoice} className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Client *
-                                </label>
-                                <select
-                                    required
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.client_id}
-                                    onChange={(e) => handleClientChange(e.target.value)}
+            {/* Pica Native Invoice Modal */}
+            {createDialogOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                >
+                    <div className="modal modal--wide" style={{ display: 'block', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}>
+                        <form onSubmit={handleSaveInvoice}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>New Invoice</h2>
+                                    <p>Multi-currency billing for projects, VPS subscriptions, retainers and hourly work.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setCreateDialogOpen(false)}
                                 >
-                                    <option value="">-- Select Client --</option>
-                                    {clients.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.company_name || c.name} ({c.currency_code})
-                                        </option>
-                                    ))}
-                                </select>
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                    <span className="sr-only">Close</span>
+                                </button>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Project (Optional)
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.project_id}
-                                    onChange={(e) => setFormData({ ...formData, project_id: e.target.value })}
-                                >
-                                    <option value="">-- No Project --</option>
-                                    {projects
-                                        .filter((p) => !formData.client_id || String(p.client_id) === String(formData.client_id))
-                                        .map((p) => (
-                                            <option key={p.id} value={p.id}>
-                                                {p.name}
-                                            </option>
+                            <div className="form-grid">
+                                <div className="field full">
+                                    <label className="label">Invoice Category / Service Title *</label>
+                                    <input
+                                        className="control"
+                                        required
+                                        value={formData.category}
+                                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                                        placeholder="e.g. VPS Hosting, Laravel Dev, AWS SysAdmin, Mobile App UI, etc."
+                                    />
+                                    <div className="chips mt-2" role="group">
+                                        {QUICK_CATEGORY_SUGGESTIONS.map((tag) => (
+                                            <button
+                                                key={tag}
+                                                type="button"
+                                                className="chip"
+                                                aria-pressed={formData.category === tag}
+                                                onClick={() => setFormData({ ...formData, category: tag })}
+                                            >
+                                                {tag}
+                                            </button>
                                         ))}
-                                </select>
+                                    </div>
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Client *</label>
+                                    <PicaSelect
+                                        value={formData.client_id}
+                                        onChange={(e) => handleClientChange(e.target.value)}
+                                        options={[
+                                            { value: '', label: '-- Select Client --' },
+                                            ...(Array.isArray(clients) ? clients : []).map((c) => ({
+                                                value: c.id,
+                                                label: `${c.company_name || c.name} (${c.currency_code})`,
+                                            })),
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Linked Project (Optional)</label>
+                                    <PicaSelect
+                                        value={formData.project_id}
+                                        onChange={(e) => handleProjectChange(e.target.value)}
+                                        options={[
+                                            { value: '', label: '-- Standalone Service / Hosting --' },
+                                            ...(Array.isArray(projects) ? projects : [])
+                                                .filter((p) => !formData.client_id || String(p.client_id) === String(formData.client_id))
+                                                .map((p) => ({
+                                                    value: p.id,
+                                                    label: `${p.name} (${p.billing_type === 'hourly' ? `Hourly @ ${p.rate}/hr` : 'Fixed'})`,
+                                                })),
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Billing Currency *</label>
+                                    <PicaSelect
+                                        value={formData.currency_code}
+                                        onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+                                        options={(Array.isArray(currencies) ? currencies : []).map((curr) => ({
+                                            value: curr.code,
+                                            label: `${curr.code} (${curr.symbol}) - 1 ${curr.code} = ${parseFloat(curr.exchange_rate).toFixed(2)} ${baseCode}`,
+                                        }))}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Invoice Number *</label>
+                                    <input
+                                        className="control"
+                                        required
+                                        value={formData.invoice_number}
+                                        onChange={(e) => setFormData({ ...formData, invoice_number: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Issue Date *</label>
+                                    <input
+                                        className="control"
+                                        type="date"
+                                        required
+                                        value={formData.issue_date}
+                                        onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Due Date *</label>
+                                    <input
+                                        className="control"
+                                        type="date"
+                                        required
+                                        value={formData.due_date}
+                                        onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
+                                    />
+                                </div>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Invoice Currency *
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.currency_code}
-                                    onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+                            {/* Hourly Calculator Toggle */}
+                            <div className="row between mt-4" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-3)' }}>
+                                <span className="t-sm fw-6">Hourly Rate &amp; Time Log Helper</span>
+                                <button
+                                    type="button"
+                                    className="btn btn--sm"
+                                    onClick={() => setShowHourlyHelper(!showHourlyHelper)}
                                 >
-                                    {currencies.map((curr) => (
-                                        <option key={curr.code} value={curr.code}>
-                                            {curr.symbol} {curr.code}
-                                        </option>
-                                    ))}
-                                </select>
+                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-calendar"/></svg>
+                                    {showHourlyHelper ? 'Hide Calculator' : 'Use Calculator'}
+                                </button>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Invoice Number *
-                                </label>
-                                <Input
-                                    required
-                                    value={formData.invoice_number}
-                                    onChange={(e) => setFormData({ ...formData, invoice_number: e.target.value })}
-                                />
-                            </div>
+                            {showHourlyHelper && (
+                                <div className="inset mt-3">
+                                    <div className="row between mb-3">
+                                        <div className="chips">
+                                            <button
+                                                type="button"
+                                                className="chip"
+                                                aria-pressed={hourlyTab === 'total_hours'}
+                                                onClick={() => setHourlyTab('total_hours')}
+                                            >
+                                                Option 1: Total Hours
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="chip"
+                                                aria-pressed={hourlyTab === 'tasks'}
+                                                onClick={() => setHourlyTab('tasks')}
+                                            >
+                                                Option 2: Task-by-Task
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="chip"
+                                                aria-pressed={hourlyTab === 'date_range'}
+                                                onClick={() => setHourlyTab('date_range')}
+                                            >
+                                                Option 3: Date Range
+                                            </button>
+                                        </div>
+                                        <div className="row gap-2">
+                                            <span className="t-xs t-3">Rate ({formData.currency_code}/hr):</span>
+                                            <input
+                                                type="number"
+                                                className="control control--sm"
+                                                style={{ width: '5rem' }}
+                                                value={hourlyRate}
+                                                onChange={(e) => setHourlyRate(parseFloat(e.target.value) || 0)}
+                                            />
+                                        </div>
+                                    </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Issue Date *
-                                </label>
-                                <Input
-                                    type="date"
-                                    required
-                                    value={formData.issue_date}
-                                    onChange={(e) => setFormData({ ...formData, issue_date: e.target.value })}
-                                />
-                            </div>
+                                    {hourlyTab === 'total_hours' && (
+                                        <div className="row gap-2">
+                                            <input
+                                                type="number"
+                                                className="control control--sm"
+                                                style={{ width: '6rem' }}
+                                                placeholder="Hours"
+                                                value={totalHoursInput}
+                                                onChange={(e) => setTotalHoursInput(e.target.value)}
+                                            />
+                                            <input
+                                                className="control control--sm"
+                                                style={{ flex: 1 }}
+                                                placeholder="Scope description"
+                                                value={hourlyScope}
+                                                onChange={(e) => setHourlyScope(e.target.value)}
+                                            />
+                                            <button type="button" className="btn btn--sm btn--primary" onClick={handleApplyTotalHours}>
+                                                Apply
+                                            </button>
+                                        </div>
+                                    )}
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Due Date *
-                                </label>
-                                <Input
-                                    type="date"
-                                    required
-                                    value={formData.due_date}
-                                    onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
-                                />
-                            </div>
-                        </div>
+                                    {hourlyTab === 'tasks' && (
+                                        <div>
+                                            {taskItems.map((t, idx) => (
+                                                <div key={idx} className="row gap-2 mb-2">
+                                                    <input
+                                                        className="control control--sm"
+                                                        style={{ flex: 1 }}
+                                                        value={t.title}
+                                                        onChange={(e) => {
+                                                            const newTasks = [...taskItems]
+                                                            newTasks[idx].title = e.target.value
+                                                            setTaskItems(newTasks)
+                                                        }}
+                                                    />
+                                                    <input
+                                                        type="number"
+                                                        className="control control--sm"
+                                                        style={{ width: '5rem' }}
+                                                        value={t.hours}
+                                                        onChange={(e) => {
+                                                            const newTasks = [...taskItems]
+                                                            newTasks[idx].hours = e.target.value
+                                                            setTaskItems(newTasks)
+                                                        }}
+                                                    />
+                                                </div>
+                                            ))}
+                                            <button type="button" className="btn btn--sm btn--primary mt-2" onClick={handleApplyTaskHours}>
+                                                Apply Tasks
+                                            </button>
+                                        </div>
+                                    )}
 
-                        {/* Line Items */}
-                        <div className="pt-2">
-                            <div className="flex items-center justify-between mb-2">
-                                <h5 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
-                                    Itemized Billables
-                                </h5>
-                                <Button size="xs" variant="default" type="button" onClick={handleAddItem}>
-                                    + Add Line Item
-                                </Button>
-                            </div>
+                                    {hourlyTab === 'date_range' && (
+                                        <div className="row gap-2 wrap">
+                                            <input
+                                                type="date"
+                                                className="control control--sm"
+                                                value={rangeStartDate}
+                                                onChange={(e) => setRangeStartDate(e.target.value)}
+                                            />
+                                            <span className="t-xs">to</span>
+                                            <input
+                                                type="date"
+                                                className="control control--sm"
+                                                value={rangeEndDate}
+                                                onChange={(e) => setRangeEndDate(e.target.value)}
+                                            />
+                                            <span className="t-xs">Hours/day:</span>
+                                            <input
+                                                type="number"
+                                                className="control control--sm"
+                                                style={{ width: '4.5rem' }}
+                                                value={dailyHours}
+                                                onChange={(e) => setDailyHours(e.target.value)}
+                                            />
+                                            <button type="button" className="btn btn--sm btn--primary" onClick={handleApplyDateRangeHours}>
+                                                Apply ({calculatedTotalHours} hrs)
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
-                            <div className="space-y-2">
-                                {formData.items.map((item, index) => (
-                                    <div key={index} className="flex items-center gap-2">
-                                        <div className="flex-1">
-                                            <Input
-                                                required
-                                                placeholder="Service description (e.g. Design, Frontend development)"
+                            {/* Itemized Line Items */}
+                            <div className="mt-4" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-3)' }}>
+                                <div className="row between mb-2">
+                                    <strong className="t-sm">Itemized Billables</strong>
+                                    <button type="button" className="btn btn--sm" onClick={handleAddItem}>
+                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus"/></svg>
+                                        Add item
+                                    </button>
+                                </div>
+
+                                <div className="stack gap-2">
+                                    {formData.items.map((item, idx) => (
+                                        <div key={idx} className="row gap-2">
+                                            <input
+                                                className="control control--sm"
+                                                style={{ flex: 2 }}
+                                                placeholder="Service / Product Description"
                                                 value={item.description}
-                                                onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="w-24">
-                                            <Input
-                                                type="number"
-                                                min="0.1"
-                                                step="any"
+                                                onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
                                                 required
-                                                placeholder="Qty/Hrs"
+                                            />
+                                            <input
+                                                type="number"
+                                                step="any"
+                                                className="control control--sm"
+                                                style={{ width: '5rem' }}
+                                                placeholder="Qty"
                                                 value={item.quantity}
-                                                onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
+                                                onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
                                             />
-                                        </div>
-                                        <div className="w-32">
-                                            <Input
+                                            <input
                                                 type="number"
-                                                min="0"
                                                 step="any"
-                                                required
+                                                className="control control--sm"
+                                                style={{ width: '6.5rem' }}
                                                 placeholder="Rate"
                                                 value={item.unit_price}
-                                                onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
+                                                onChange={(e) => handleItemChange(idx, 'unit_price', e.target.value)}
                                             />
+                                            <span className="num fw-6" style={{ width: '6rem', textAlign: 'right' }}>
+                                                {currencySymbol}{((parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0)).toFixed(2)}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                className="icon-btn icon-btn--sm"
+                                                disabled={formData.items.length <= 1}
+                                                onClick={() => handleRemoveItem(idx)}
+                                            >
+                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                            </button>
                                         </div>
-                                        <div className="w-28 text-right font-bold text-xs text-gray-700 dark:text-gray-200">
-                                            {formData.currency_code} {((parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0)).toFixed(2)}
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Totals & Dual Currency */}
+                            <div className="grid mt-4" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-3)' }}>
+                                <div className="span-6 xl-12">
+                                    <div className="inset">
+                                        <strong className="t-xs t-3 d-block uppercase mb-1">Dual-Currency Base Conversion</strong>
+                                        <div className="t-sm mb-1">Client Billed: <b className="num">{formData.currency_code} {totalDue.toFixed(2)}</b></div>
+                                        <div className="t-sm mb-1">Configured Rate: <span className="mono">1 {formData.currency_code} = {exchangeRateToBase.toFixed(2)} {baseCode}</span></div>
+                                        <div className="row between mt-3" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-2)' }}>
+                                            <span className="t-xs fw-6">Take-Home (Net INR):</span>
+                                            <strong className="t-md num" style={{ color: 'var(--chart-ink)' }}>
+                                                ₹{convertedTotalBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </strong>
                                         </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveItem(index)}
-                                            className="text-gray-400 hover:text-rose-600 p-1"
-                                        >
-                                            ✕
-                                        </button>
                                     </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Financial Totals */}
-                        <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-gray-700">
-                            <div className="w-72 space-y-2 text-xs">
-                                <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                                    <span>Subtotal:</span>
-                                    <span className="font-semibold text-gray-900 dark:text-gray-100">
-                                        {formData.currency_code} {subtotal.toFixed(2)}
-                                    </span>
                                 </div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-gray-600 dark:text-gray-400">Tax (%):</span>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="any"
-                                        className="w-20 px-2 py-1 text-right text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                                        value={formData.tax_rate}
-                                        onChange={(e) => setFormData({ ...formData, tax_rate: e.target.value })}
-                                    />
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-gray-600 dark:text-gray-400">Discount ({formData.currency_code}):</span>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="any"
-                                        className="w-20 px-2 py-1 text-right text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                                        value={formData.discount}
-                                        onChange={(e) => setFormData({ ...formData, discount: e.target.value })}
-                                    />
-                                </div>
-                                <div className="flex justify-between text-sm font-bold pt-2 border-t border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100">
-                                    <span>Total Due:</span>
-                                    <span className="text-primary-600">
-                                        {formData.currency_code} {totalDue.toFixed(2)}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
 
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Payment Remittance Details & Notes
-                            </label>
-                            <textarea
-                                rows={2}
-                                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                value={formData.notes}
-                                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
-                            <Button type="button" variant="default" onClick={() => setCreateDialogOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" variant="solid">
-                                Save & Issue Invoice
-                            </Button>
-                        </div>
-                    </form>
-                </div>
-            </Dialog>
-
-            {/* View / Print Invoice Modal */}
-            <Dialog isOpen={Boolean(previewInvoice)} onClose={() => setPreviewInvoice(null)} width={720}>
-                {previewInvoice && (
-                    <div className="p-4 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100">
-                        {/* Print Header */}
-                        <div className="flex justify-between items-start pb-6 border-b border-gray-200 dark:border-gray-700">
-                            <div>
-                                <h2 className="text-2xl font-black tracking-tight text-primary-600">
-                                    INVOICE
-                                </h2>
-                                <p className="text-sm font-bold text-gray-700 dark:text-gray-300 mt-1">
-                                    {previewInvoice.invoice_number}
-                                </p>
-                                <div className="mt-2 text-xs text-gray-500">
-                                    <div><strong>Issue Date:</strong> {new Date(previewInvoice.issue_date).toLocaleDateString()}</div>
-                                    <div><strong>Due Date:</strong> {new Date(previewInvoice.due_date).toLocaleDateString()}</div>
+                                <div className="span-6 xl-12">
+                                    <dl className="dl">
+                                        <div><dt>Subtotal</dt><dd className="num">{currencySymbol}{subtotal.toFixed(2)}</dd></div>
+                                        <div>
+                                            <dt>Tax (%)</dt>
+                                            <dd>
+                                                <input
+                                                    type="number"
+                                                    className="control control--sm"
+                                                    style={{ width: '4.5rem', textAlign: 'right' }}
+                                                    value={formData.tax_rate}
+                                                    onChange={(e) => setFormData({ ...formData, tax_rate: e.target.value })}
+                                                />
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt>Discount</dt>
+                                            <dd>
+                                                <input
+                                                    type="number"
+                                                    className="control control--sm"
+                                                    style={{ width: '5.5rem', textAlign: 'right' }}
+                                                    value={formData.discount}
+                                                    onChange={(e) => setFormData({ ...formData, discount: e.target.value })}
+                                                />
+                                            </dd>
+                                        </div>
+                                        <div style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-2)' }}>
+                                            <dt className="fw-6">Total Due</dt>
+                                            <dd className="num fw-6" style={{ fontSize: 'var(--t-md)' }}>
+                                                {currencySymbol}{totalDue.toFixed(2)} {formData.currency_code}
+                                            </dd>
+                                        </div>
+                                    </dl>
                                 </div>
                             </div>
 
-                            <div className="text-right text-xs text-gray-500">
-                                <div className="font-bold text-sm text-gray-800 dark:text-gray-200">Freelancer Studio</div>
-                                <div>Engineering & UI Design</div>
-                                <div>billing@freelancer.pro</div>
-                                <div className="mt-2">
-                                    {invoiceStatusBadge(previewInvoice.status)}
-                                </div>
+                            <div className="form-actions mt-4">
+                                <button type="button" className="btn" onClick={() => setCreateDialogOpen(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={submitting}>
+                                    {submitting ? 'Creating…' : 'Create & Issue Invoice'}
+                                </button>
                             </div>
-                        </div>
-
-                        {/* Bill To */}
-                        <div className="py-4 border-b border-gray-200 dark:border-gray-700">
-                            <div className="text-xs font-bold uppercase text-gray-400 mb-1">Billed To</div>
-                            <div className="font-bold text-base text-gray-900 dark:text-gray-100">
-                                {previewInvoice.client?.company_name || previewInvoice.client?.name}
-                            </div>
-                            <div className="text-xs text-gray-600 dark:text-gray-400">
-                                Attn: {previewInvoice.client?.name}
-                            </div>
-                            <div className="text-xs text-gray-500">
-                                {previewInvoice.client?.email}
-                            </div>
-                            <div className="text-xs text-gray-500 mt-1">
-                                Invoicing Currency: <strong>{previewInvoice.currency_code} ({previewInvoice.currency_symbol})</strong>
-                            </div>
-                        </div>
-
-                        {/* Line Items Table */}
-                        <table className="w-full text-left text-xs my-4">
-                            <thead>
-                                <tr className="border-b border-gray-200 dark:border-gray-700 uppercase font-semibold text-gray-500">
-                                    <th className="py-2">Description</th>
-                                    <th className="py-2 text-center">Qty / Hours</th>
-                                    <th className="py-2 text-right">Rate</th>
-                                    <th className="py-2 text-right">Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                                {(previewInvoice.items || []).map((item, idx) => (
-                                    <tr key={idx}>
-                                        <td className="py-2.5 font-medium">{item.description}</td>
-                                        <td className="py-2.5 text-center">{item.quantity}</td>
-                                        <td className="py-2.5 text-right">{previewInvoice.currency_symbol}{Number(item.unit_price).toFixed(2)}</td>
-                                        <td className="py-2.5 text-right font-bold">{previewInvoice.currency_symbol}{Number(item.total).toFixed(2)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        {/* Totals Summary */}
-                        <div className="flex justify-end pt-2 border-t border-gray-200 dark:border-gray-700">
-                            <div className="w-64 space-y-1.5 text-xs">
-                                <div className="flex justify-between text-gray-500">
-                                    <span>Subtotal:</span>
-                                    <span>{previewInvoice.currency_symbol}{Number(previewInvoice.subtotal).toFixed(2)}</span>
-                                </div>
-                                {Number(previewInvoice.discount) > 0 && (
-                                    <div className="flex justify-between text-gray-500">
-                                        <span>Discount:</span>
-                                        <span>-{previewInvoice.currency_symbol}{Number(previewInvoice.discount).toFixed(2)}</span>
-                                    </div>
-                                )}
-                                {Number(previewInvoice.tax_amount) > 0 && (
-                                    <div className="flex justify-between text-gray-500">
-                                        <span>Tax ({previewInvoice.tax_rate}%):</span>
-                                        <span>{previewInvoice.currency_symbol}{Number(previewInvoice.tax_amount).toFixed(2)}</span>
-                                    </div>
-                                )}
-                                <div className="flex justify-between text-base font-bold pt-2 border-t border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100">
-                                    <span>Total:</span>
-                                    <span className="text-primary-600">
-                                        {previewInvoice.currency_symbol}{Number(previewInvoice.total).toFixed(2)} {previewInvoice.currency_code}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Notes */}
-                        {previewInvoice.notes && (
-                            <div className="mt-6 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400">
-                                <strong>Payment Remittance & Notes:</strong>
-                                <p className="mt-0.5">{previewInvoice.notes}</p>
-                            </div>
-                        )}
-
-                        <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-                            <Button variant="default" size="sm" onClick={() => window.print()}>
-                                <PiPrinterBold className="mr-1" /> Print / PDF
-                            </Button>
-                            <Button variant="solid" size="sm" onClick={() => setPreviewInvoice(null)}>
-                                Close
-                            </Button>
-                        </div>
+                        </form>
                     </div>
-                )}
-            </Dialog>
+                </div>
+            )}
+
+            {/* Pica Native Invoice Print / Preview Modal */}
+            {previewInvoice && (
+                <div
+                    className="doc-modal-overlay"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                >
+                    <div
+                        className="modal modal--wide"
+                        style={{
+                            display: 'block',
+                            margin: 0,
+                            maxHeight: '92vh',
+                            overflowY: 'auto',
+                            padding: 0,
+                            border: 'none',
+                        }}
+                    >
+                        {/* Modal Action Bar (hidden on print) */}
+                        <div
+                            className="no-print row between"
+                            style={{
+                                padding: 'var(--s-3) var(--s-6)',
+                                background: 'var(--surface-2)',
+                                borderBottom: '1px solid var(--surface-3)',
+                            }}
+                        >
+                            <span className="mono fw-6">{previewInvoice.invoice_number}</span>
+                            <div className="row gap-2">
+                                <button
+                                    type="button"
+                                    className="btn btn--sm"
+                                    onClick={() => navigate(`/invoice/${previewInvoice.id}`)}
+                                >
+                                    Open Full Page
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn--sm"
+                                    onClick={() => window.print()}
+                                >
+                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-printer"/></svg>
+                                    Print / PDF
+                                </button>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setPreviewInvoice(null)}
+                                >
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                    <span className="sr-only">Close</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Pica Printable Document Structure */}
+                        <article className="card doc" aria-label={`Invoice ${previewInvoice.invoice_number}`}>
+                            <div className="doc-head">
+                                <div className="stack gap-2">
+                                    <span className="brand brand--doc">
+                                        <span className="brand-mark" aria-hidden="true" />
+                                        <span>Freelancer Studio</span>
+                                    </span>
+                                    <p className="t-sm t-3">
+                                        Freelancer Studio LLC<br />
+                                        Full-Stack Cloud &amp; Software Architecture<br />
+                                        billing@freelancer.studio
+                                    </p>
+                                </div>
+                                <div className="ta-r stack gap-2">
+                                    <h2 className="doc-title">Invoice</h2>
+                                    <p className="mono fw-6">{previewInvoice.invoice_number}</p>
+                                    <span
+                                        className={`status ${
+                                            previewInvoice.status === 'paid'
+                                                ? 'is-good'
+                                                : previewInvoice.status === 'overdue'
+                                                ? 'is-alert'
+                                                : 'is-wait'
+                                        }`}
+                                    >
+                                        {previewInvoice.status === 'paid'
+                                            ? 'Paid in full'
+                                            : previewInvoice.status === 'overdue'
+                                            ? `Overdue · due ${new Date(previewInvoice.due_date).toLocaleDateString()}`
+                                            : `Sent · due ${new Date(previewInvoice.due_date).toLocaleDateString()}`}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="doc-parties">
+                                <div>
+                                    <strong>Billed to</strong>
+                                    <b>{previewInvoice.client?.company_name || previewInvoice.client?.name || 'Client'}</b>
+                                    {previewInvoice.client?.company_name &&
+                                        previewInvoice.client?.name &&
+                                        previewInvoice.client.company_name !== previewInvoice.client.name && (
+                                            <div>{previewInvoice.client.name}</div>
+                                        )}
+                                    {previewInvoice.client?.email && <div className="t-3">{previewInvoice.client.email}</div>}
+                                    {previewInvoice.client?.address ? (
+                                        <div>{previewInvoice.client.address}</div>
+                                    ) : (
+                                        <div className="t-3">Global Client Account</div>
+                                    )}
+                                </div>
+                                <div>
+                                    <strong>Details</strong>
+                                    Issued: {new Date(previewInvoice.issue_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}<br />
+                                    Due: {new Date(previewInvoice.due_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}<br />
+                                    Category: {previewInvoice.category || 'Professional Deliverables'}<br />
+                                    {previewInvoice.project ? `Project: ${previewInvoice.project.name}` : 'Billing: Direct Milestone / Retainer'}
+                                </div>
+                                <div>
+                                    <strong>Pay to / Remittance</strong>
+                                    Freelancer Studio LLC<br />
+                                    Currency: <span className="mono">{previewInvoice.currency_code}</span><br />
+                                    Reference: <span className="mono">{previewInvoice.invoice_number}</span>
+                                </div>
+                            </div>
+
+                            <div className="table-scroll">
+                                <table className="table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Description</th>
+                                            <th scope="col" className="num">Qty</th>
+                                            <th scope="col" className="num">Rate</th>
+                                            <th scope="col" className="num">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(Array.isArray(previewInvoice.items) && previewInvoice.items.length > 0
+                                            ? previewInvoice.items
+                                            : [
+                                                  {
+                                                      description: previewInvoice.category || 'Professional Development Deliverables',
+                                                      quantity: 1,
+                                                      unit_price: previewInvoice.total,
+                                                      total: previewInvoice.total,
+                                                  },
+                                              ]
+                                        ).map((item, idx) => (
+                                            <tr key={idx}>
+                                                <td>
+                                                    <strong>{item.description}</strong>
+                                                </td>
+                                                <td className="num">{Number(item.quantity).toFixed(2)}</td>
+                                                <td className="num">
+                                                    {previewInvoice.currency_symbol || '$'}{Number(item.unit_price).toFixed(2)}
+                                                </td>
+                                                <td className="num fw-6">
+                                                    {previewInvoice.currency_symbol || '$'}{Number(item.total).toFixed(2)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="totals">
+                                <div>
+                                    <span className="t-3">Subtotal</span>
+                                    <span className="num">
+                                        {previewInvoice.currency_symbol || '$'}{Number(previewInvoice.subtotal || previewInvoice.total).toFixed(2)}
+                                    </span>
+                                </div>
+                                {Number(previewInvoice.tax_rate) > 0 && (
+                                    <div>
+                                        <span className="t-3">Tax ({previewInvoice.tax_rate}%)</span>
+                                        <span className="num">
+                                            {previewInvoice.currency_symbol || '$'}
+                                            {(
+                                                (Number(previewInvoice.subtotal || previewInvoice.total) *
+                                                    Number(previewInvoice.tax_rate)) /
+                                                100
+                                            ).toFixed(2)}
+                                        </span>
+                                    </div>
+                                )}
+                                {Number(previewInvoice.discount) > 0 && (
+                                    <div>
+                                        <span className="t-3">Discount</span>
+                                        <span className="num">
+                                            -{previewInvoice.currency_symbol || '$'}{Number(previewInvoice.discount).toFixed(2)}
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="grand">
+                                    <span>Amount due</span>
+                                    <span className="num">
+                                        {previewInvoice.currency_symbol || '$'}{Number(previewInvoice.total).toFixed(2)} {previewInvoice.currency_code}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <p className="t-sm t-3 mt-6">
+                                {previewInvoice.notes ||
+                                    'Payment within agreed terms. Thank you for your partnership — questions regarding this invoice can be directed to billing@freelancer.studio.'}
+                            </p>
+                        </article>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

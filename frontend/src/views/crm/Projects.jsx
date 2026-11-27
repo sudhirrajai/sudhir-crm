@@ -1,24 +1,6 @@
-import { useState, useEffect } from 'react'
-import {
-    Card,
-    Button,
-    Input,
-    Tag,
-    Progress,
-    Dialog,
-    Spinner,
-    toast,
-    Notification,
-} from '@/components/ui'
-import {
-    PiBriefcaseDuotone,
-    PiPlusBold,
-    PiCalendarDuotone,
-    PiClockDuotone,
-    PiPencilSimpleBold,
-    PiTrashBold,
-    PiBuildingsBold,
-} from 'react-icons/pi'
+import { useState, useEffect, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router'
+import PicaSelect from '@/components/ui/PicaSelect'
 import {
     apiGetProjects,
     apiGetClients,
@@ -28,25 +10,28 @@ import {
     apiDeleteProject,
 } from '@/services/CrmService'
 
-const STATUSES = [
-    { key: 'ALL', label: 'All Projects' },
-    { key: 'in_progress', label: 'In Progress', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' },
-    { key: 'review', label: 'In Review', color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
-    { key: 'completed', label: 'Completed', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' },
-    { key: 'not_started', label: 'Not Started', color: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' },
-    { key: 'on_hold', label: 'On Hold', color: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300' },
+const STATUS_FILTERS = [
+    { key: 'ALL', label: 'All' },
+    { key: 'in_progress', label: 'Active', cls: 'is-good' },
+    { key: 'review', label: 'In Review', cls: 'is-wait' },
+    { key: 'completed', label: 'Delivered', cls: 'is-good' },
+    { key: 'not_started', label: 'Planning', cls: 'is-open' },
+    { key: 'on_hold', label: 'On Hold', cls: 'is-alert' },
 ]
 
 const Projects = () => {
+    const navigate = useNavigate()
     const [projects, setProjects] = useState([])
     const [clients, setClients] = useState([])
     const [currencies, setCurrencies] = useState([])
     const [loading, setLoading] = useState(true)
     const [selectedStatus, setSelectedStatus] = useState('ALL')
+    const [search, setSearch] = useState('')
 
     // Modal state
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingProject, setEditingProject] = useState(null)
+    const [submitting, setSubmitting] = useState(false)
     const [formData, setFormData] = useState({
         client_id: '',
         name: '',
@@ -70,16 +55,11 @@ const Projects = () => {
                 apiGetClients(),
                 apiGetCurrencies(),
             ])
-            setProjects(projResp)
-            setClients(clientResp)
-            setCurrencies(currResp)
+            setProjects(Array.isArray(projResp) ? projResp : (projResp?.projects || projResp?.data || []))
+            setClients(Array.isArray(clientResp) ? clientResp : (clientResp?.clients || clientResp?.data || []))
+            setCurrencies(Array.isArray(currResp) ? currResp : (currResp?.currencies || []))
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    Failed to fetch projects
-                </Notification>,
-            )
+            console.error('Failed to fetch projects', err)
         } finally {
             setLoading(false)
         }
@@ -139,30 +119,32 @@ const Projects = () => {
     const handleSave = async (e) => {
         e.preventDefault()
         try {
+            setSubmitting(true)
+            const payload = {
+                client_id: formData.client_id,
+                name: formData.name,
+                description: formData.description || null,
+                billing_type: formData.billing_type || 'fixed',
+                rate: formData.rate === '' || formData.rate == null ? 0 : Number(formData.rate),
+                currency_code: formData.currency_code || 'USD',
+                budget: formData.budget === '' || formData.budget == null ? 0 : Number(formData.budget),
+                total_hours_logged: formData.total_hours_logged === '' || formData.total_hours_logged == null ? 0 : Number(formData.total_hours_logged),
+                status: formData.status || 'in_progress',
+                start_date: formData.start_date ? formData.start_date.split('T')[0] : null,
+                deadline: formData.deadline ? formData.deadline.split('T')[0] : null,
+                progress: formData.progress === '' || formData.progress == null ? 0 : parseInt(formData.progress),
+            }
             if (editingProject) {
-                await apiUpdateProject(editingProject.id, formData)
-                toast.push(
-                    <Notification type="success" title="Success">
-                        Project updated successfully!
-                    </Notification>,
-                )
+                await apiUpdateProject(editingProject.id, payload)
             } else {
-                await apiCreateProject(formData)
-                toast.push(
-                    <Notification type="success" title="Success">
-                        Project created successfully!
-                    </Notification>,
-                )
+                await apiCreateProject(payload)
             }
             setDialogOpen(false)
             fetchAll()
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    {err?.response?.data?.message || 'Failed to save project'}
-                </Notification>,
-            )
+            alert(err.response?.data?.message || err.message || 'Failed to save project')
+        } finally {
+            setSubmitting(false)
         }
     }
 
@@ -170,319 +152,384 @@ const Projects = () => {
         if (!window.confirm('Are you sure you want to delete this project?')) return
         try {
             await apiDeleteProject(id)
-            toast.push(
-                <Notification type="success" title="Deleted">
-                    Project deleted successfully
-                </Notification>,
-            )
             fetchAll()
         } catch (err) {
             console.error(err)
         }
     }
 
-    const filteredProjects = projects.filter((p) => {
-        if (selectedStatus === 'ALL') return true
-        return p.status === selectedStatus
-    })
+    const filteredProjects = useMemo(() => {
+        return (Array.isArray(projects) ? projects : []).filter((p) => {
+            const matchesStatus = selectedStatus === 'ALL' || p.status === selectedStatus
+            const matchesSearch =
+                !search ||
+                p.name.toLowerCase().includes(search.toLowerCase()) ||
+                (p.client?.company_name && p.client.company_name.toLowerCase().includes(search.toLowerCase()))
+            return matchesStatus && matchesSearch
+        })
+    }, [projects, selectedStatus, search])
 
-    const statusBadgeClass = (status) => {
-        const item = STATUSES.find((s) => s.key === status)
-        return item?.color || 'bg-gray-100 text-gray-700'
+    const getStatusClass = (status) => {
+        switch (status) {
+            case 'in_progress':
+                return 'is-good'
+            case 'completed':
+                return 'is-good'
+            case 'review':
+                return 'is-wait'
+            case 'on_hold':
+                return 'is-alert'
+            case 'not_started':
+                return 'is-open'
+            default:
+                return 'is-open'
+        }
     }
 
+    const activeCount = projects.filter((p) => p.status === 'in_progress' || p.status === 'review').length
+    const deliveredCount = projects.filter((p) => p.status === 'completed').length
+
     return (
-        <div className="flex flex-col gap-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            {/* Pica Page Head */}
+            <div className="page-head">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <PiBriefcaseDuotone className="text-primary-600 text-2xl" /> Freelancer Deliverables & Projects
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                        Track scopes, hourly logs, budgets, and milestones per client currency.
+                    <h1>Projects</h1>
+                    <p className="lede">
+                        {projects.length} deliverables · {activeCount} active, {deliveredCount} delivered.
                     </p>
                 </div>
-                <Button variant="solid" onClick={handleOpenCreate} className="flex items-center gap-1.5">
-                    <PiPlusBold /> Add New Project
-                </Button>
+                <div className="page-actions">
+                    <button type="button" className="btn btn--primary" onClick={handleOpenCreate}>
+                        <svg className="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+                        New project
+                    </button>
+                </div>
             </div>
 
-            {/* Filter Tabs */}
-            <div className="flex flex-wrap gap-2">
-                {STATUSES.map((st) => (
-                    <Tag
-                        key={st.key}
-                        className={`cursor-pointer px-3 py-1.5 font-semibold text-xs ${
-                            selectedStatus === st.key ? 'bg-primary-600 text-white' : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300'
-                        }`}
-                        onClick={() => setSelectedStatus(st.key)}
-                    >
-                        {st.label}
-                    </Tag>
-                ))}
+            {/* Pica Toolbar */}
+            <div className="toolbar">
+                <label className="search">
+                    <svg className="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                    <span className="sr-only">Search projects</span>
+                    <input
+                        type="search"
+                        placeholder="Search projects…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                </label>
+                <div className="chips" role="group" aria-label="Filter by state">
+                    {STATUS_FILTERS.map((st) => (
+                        <button
+                            key={st.key}
+                            type="button"
+                            className="chip"
+                            aria-pressed={selectedStatus === st.key}
+                            onClick={() => setSelectedStatus(st.key)}
+                        >
+                            {st.label}
+                        </button>
+                    ))}
+                </div>
+                <span className="toolbar-end t-sm t-3">
+                    <span className="num">{filteredProjects.length}</span> projects
+                </span>
             </div>
 
-            {/* Project Cards Grid */}
-            {loading ? (
-                <div className="flex h-64 items-center justify-center">
-                    <Spinner size={36} />
+            {/* Pica Projects Grid */}
+            {loading && projects.length === 0 ? (
+                <div className="card" style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                    <div className="spinner" style={{ margin: '0 auto var(--s-3)' }}></div>
+                    <p className="t-sm t-3">Loading projects…</p>
                 </div>
             ) : filteredProjects.length === 0 ? (
-                <div className="text-center py-16 text-gray-500 text-sm bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
-                    No projects found for the selected status.
+                <div className="card" style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                    <p className="t-sm t-3">No projects found for the selected filter.</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {filteredProjects.map((project) => (
-                        <Card
-                            key={project.id}
-                            className="border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-                        >
-                            <div>
-                                <div className="flex items-start justify-between gap-2 mb-2">
-                                    <h4 className="font-bold text-base text-gray-900 dark:text-gray-100">
-                                        {project.name}
-                                    </h4>
-                                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full capitalize whitespace-nowrap ${statusBadgeClass(project.status)}`}>
+                <div className="project-grid">
+                    {filteredProjects.map((project) => {
+                        const initials = project.name.substring(0, 2).toUpperCase()
+                        const clientName = project.client?.company_name || project.client?.name || 'Unassigned'
+                        const isHourly = project.billing_type === 'hourly'
+                        const rateOrBudget = isHourly
+                            ? `Hourly @ ${project.currency_code} ${project.rate || 0}/hr`
+                            : `Fixed ${project.currency_code} ${Number(project.budget || project.rate || 0).toLocaleString()}`
+
+                        return (
+                            <div className="card project-card" key={project.id} style={{ display: 'flex', flexDirection: 'column' }}>
+                                <div
+                                    className="project-top"
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => navigate(`/projects/${project.id}`)}
+                                >
+                                    <span className="project-logo is-yellow">{initials}</span>
+                                    <div className="grow">
+                                        <h3 className="card-title">
+                                            <Link to={`/projects/${project.id}`} onClick={(e) => e.stopPropagation()}>
+                                                {project.name}
+                                            </Link>
+                                        </h3>
+                                        <p className="card-sub">{clientName} · {rateOrBudget}</p>
+                                    </div>
+                                    <span className={`status ${getStatusClass(project.status)}`}>
                                         {project.status.replace('_', ' ')}
                                     </span>
                                 </div>
 
-                                <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-3">
-                                    <PiBuildingsBold className="text-gray-400" />
-                                    <span className="font-medium text-gray-700 dark:text-gray-300">
-                                        {project.client?.company_name || project.client?.name || 'Unassigned'}
-                                    </span>
-                                    <span>•</span>
-                                    <span className="px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-bold text-[10px]">
-                                        {project.currency_code}
+                                <div
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => navigate(`/projects/${project.id}`)}
+                                >
+                                    <div className="row between t-sm">
+                                        <span className="t-3">Progress</span>
+                                        <span className="num">{project.progress || 0}%</span>
+                                    </div>
+                                    <span
+                                        className="bar bar--sm mt-2"
+                                        style={{ '--v': `${project.progress || 0}%`, '--c': 'var(--chart-ink)' }}
+                                    >
+                                        <span></span>
                                     </span>
                                 </div>
 
-                                {project.description && (
-                                    <p className="text-xs text-gray-500 line-clamp-2 mb-4">
-                                        {project.description}
-                                    </p>
-                                )}
-
-                                <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/60 mb-4">
-                                    <div>
-                                        <span className="text-[11px] text-gray-500 block uppercase font-medium">Billing</span>
-                                        <span className="text-xs font-semibold capitalize text-gray-900 dark:text-gray-100">
-                                            {project.billing_type}
-                                        </span>
+                                <div className="project-meta mt-auto pt-3">
+                                    <div className="row gap-1">
+                                        <Link
+                                            to={`/projects/${project.id}`}
+                                            className="btn btn--sm"
+                                            title="View Details & Completion Report"
+                                            onClick={(e) => e.stopPropagation()}
+                                        >
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-doc"/></svg>
+                                            Details &amp; Report
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            className="icon-btn icon-btn--sm"
+                                            title="Edit Project"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleOpenEdit(project)
+                                            }}
+                                        >
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit"/></svg>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="icon-btn icon-btn--sm"
+                                            title="Delete Project"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleDelete(project.id)
+                                            }}
+                                        >
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                        </button>
                                     </div>
-                                    <div>
-                                        <span className="text-[11px] text-gray-500 block uppercase font-medium">Budget / Rate</span>
-                                        <span className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                                            {project.currency_code} {Number(project.budget || project.rate).toLocaleString()}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="mb-4">
-                                    <div className="flex justify-between items-center text-xs mb-1.5">
-                                        <span className="text-gray-500 font-medium">Completion Progress</span>
-                                        <span className="font-bold text-gray-900 dark:text-gray-100">{project.progress}%</span>
-                                    </div>
-                                    <Progress percent={project.progress} size="sm" />
+                                    <span className="row gap-1 t-xs t-3">
+                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-calendar"/></svg>
+                                        {project.deadline
+                                            ? `Due ${new Date(project.deadline).toLocaleDateString('en-GB', {
+                                                  day: '2-digit',
+                                                  month: 'short',
+                                                  year: 'numeric',
+                                              })}`
+                                            : 'No deadline'}
+                                    </span>
                                 </div>
                             </div>
-
-                            <div className="pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between text-xs text-gray-400">
-                                <div className="flex items-center gap-1">
-                                    <PiCalendarDuotone />
-                                    <span>Due: {project.deadline ? new Date(project.deadline).toLocaleDateString() : 'No date'}</span>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                    <Button
-                                        size="xs"
-                                        variant="default"
-                                        icon={<PiPencilSimpleBold />}
-                                        onClick={() => handleOpenEdit(project)}
-                                    />
-                                    <Button
-                                        size="xs"
-                                        variant="default"
-                                        className="text-rose-600 hover:text-rose-700"
-                                        icon={<PiTrashBold />}
-                                        onClick={() => handleDelete(project.id)}
-                                    />
-                                </div>
-                            </div>
-                        </Card>
-                    ))}
+                        )
+                    })}
                 </div>
             )}
 
-            {/* Create / Edit Dialog */}
-            <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} width={600}>
-                <div className="p-2">
-                    <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1">
-                        {editingProject ? 'Edit Project' : 'Create New Project'}
-                    </h4>
-                    <p className="text-xs text-gray-500 mb-4">
-                        Define project scope, billing model, and currency.
-                    </p>
-
-                    <form onSubmit={handleSave} className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Project Title *
-                            </label>
-                            <Input
-                                required
-                                value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                placeholder="e.g. Next.js SaaS MVP or E-Commerce Backend"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Client *
-                                </label>
-                                <select
-                                    required
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.client_id}
-                                    onChange={(e) => handleClientChange(e.target.value)}
+            {/* Pica Native Project Modal */}
+            {dialogOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                >
+                    <div className="modal modal--wide" style={{ display: 'block', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}>
+                        <form onSubmit={handleSave}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>{editingProject ? 'Edit Project Deliverable' : 'New Project Deliverable'}</h2>
+                                    <p>Define scope, client billing model, and currency.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setDialogOpen(false)}
                                 >
-                                    <option value="">-- Select Client --</option>
-                                    {clients.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.company_name || c.name} ({c.currency_code})
-                                        </option>
-                                    ))}
-                                </select>
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                    <span className="sr-only">Close</span>
+                                </button>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Currency *
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.currency_code}
-                                    onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+                            <div className="form-grid">
+                                <div className="field full">
+                                    <label className="label">Project Title *</label>
+                                    <input
+                                        className="control"
+                                        required
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        placeholder="e.g. Next.js SaaS MVP or E-Commerce Backend"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Client *</label>
+                                    <PicaSelect
+                                        value={formData.client_id}
+                                        onChange={(e) => handleClientChange(e.target.value)}
+                                        options={[
+                                            { value: '', label: '-- Select Client --' },
+                                            ...(Array.isArray(clients) ? clients : []).map((c) => ({
+                                                value: c.id,
+                                                label: `${c.company_name || c.name} (${c.currency_code})`,
+                                            })),
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Billing Currency *</label>
+                                    <PicaSelect
+                                        value={formData.currency_code}
+                                        onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+                                        options={(Array.isArray(currencies) ? currencies : []).map((curr) => ({
+                                            value: curr.code,
+                                            label: `${curr.code} (${curr.symbol})`,
+                                        }))}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Billing Model</label>
+                                    <PicaSelect
+                                        value={formData.billing_type}
+                                        onChange={(e) => setFormData({ ...formData, billing_type: e.target.value })}
+                                        options={[
+                                            { value: 'fixed', label: 'Fixed Milestone Price' },
+                                            { value: 'hourly', label: 'Hourly Rate' },
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">
+                                        {formData.billing_type === 'hourly' ? 'Hourly Rate *' : 'Total Budget *'}
+                                    </label>
+                                    <div className="input-group">
+                                        <span className="affix">{formData.currency_code}</span>
+                                        <input
+                                            className="control"
+                                            type="number"
+                                            step="any"
+                                            required
+                                            value={formData.billing_type === 'hourly' ? formData.rate : formData.budget}
+                                            onChange={(e) => {
+                                                const val = e.target.value
+                                                if (formData.billing_type === 'hourly') {
+                                                    setFormData({ ...formData, rate: val, budget: val })
+                                                } else {
+                                                    setFormData({ ...formData, budget: val, rate: val })
+                                                }
+                                            }}
+                                            placeholder="50"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Start Date</label>
+                                    <input
+                                        className="control"
+                                        type="date"
+                                        value={formData.start_date}
+                                        onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Deadline Date</label>
+                                    <input
+                                        className="control"
+                                        type="date"
+                                        value={formData.deadline}
+                                        onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Status</label>
+                                    <PicaSelect
+                                        value={formData.status}
+                                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                                        options={[
+                                            { value: 'not_started', label: 'Planning' },
+                                            { value: 'in_progress', label: 'Active / In Progress' },
+                                            { value: 'review', label: 'In Review' },
+                                            { value: 'completed', label: 'Delivered' },
+                                            { value: 'on_hold', label: 'On Hold' },
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Completion Progress ({formData.progress}%)</label>
+                                    <input
+                                        className="range"
+                                        type="range"
+                                        min="0"
+                                        max="100"
+                                        value={formData.progress}
+                                        onChange={(e) => setFormData({ ...formData, progress: parseInt(e.target.value) || 0 })}
+                                    />
+                                </div>
+
+                                <div className="field full">
+                                    <label className="label">Description / Scope</label>
+                                    <textarea
+                                        className="control"
+                                        rows="3"
+                                        value={formData.description}
+                                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                                        placeholder="Project deliverables, repository links, tech stack details…"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-actions">
+                                <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() => setDialogOpen(false)}
                                 >
-                                    {currencies.map((curr) => (
-                                        <option key={curr.code} value={curr.code}>
-                                            {curr.symbol} {curr.code}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Billing Model
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.billing_type}
-                                    onChange={(e) => setFormData({ ...formData, billing_type: e.target.value })}
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn btn--primary"
+                                    disabled={submitting}
                                 >
-                                    <option value="fixed">Fixed Price</option>
-                                    <option value="hourly">Hourly Rate</option>
-                                </select>
+                                    {submitting ? 'Saving…' : editingProject ? 'Update Project' : 'Create Project'}
+                                </button>
                             </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Budget / Rate *
-                                </label>
-                                <Input
-                                    type="number"
-                                    step="any"
-                                    required
-                                    value={formData.budget || formData.rate}
-                                    onChange={(e) => setFormData({ ...formData, budget: e.target.value, rate: e.target.value })}
-                                    placeholder="5000"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Status
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                >
-                                    <option value="not_started">Not Started</option>
-                                    <option value="in_progress">In Progress</option>
-                                    <option value="review">In Review</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="on_hold">On Hold</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Progress ({formData.progress}%)
-                                </label>
-                                <input
-                                    type="range"
-                                    min="0"
-                                    max="100"
-                                    className="w-full mt-2 accent-primary-600 cursor-pointer"
-                                    value={formData.progress}
-                                    onChange={(e) => setFormData({ ...formData, progress: Number(e.target.value) })}
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Start Date
-                                </label>
-                                <Input
-                                    type="date"
-                                    value={formData.start_date}
-                                    onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Target Deadline
-                                </label>
-                                <Input
-                                    type="date"
-                                    value={formData.deadline}
-                                    onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Project Description
-                            </label>
-                            <textarea
-                                rows={2}
-                                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                value={formData.description}
-                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                placeholder="Core technical requirements, repo links, milestone breakdowns..."
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
-                            <Button type="button" variant="default" onClick={() => setDialogOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" variant="solid">
-                                {editingProject ? 'Update Project' : 'Create Project'}
-                            </Button>
-                        </div>
-                    </form>
+                        </form>
+                    </div>
                 </div>
-            </Dialog>
+            )}
         </div>
     )
 }

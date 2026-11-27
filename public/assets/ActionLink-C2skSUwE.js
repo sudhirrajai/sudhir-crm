@@ -1,0 +1,1 @@
+import{j as t,au as l}from"./index-Bd9aWZSK.js";import{c as p}from"./useTimeOutMessage-CX0Sr_x2.js";const h=a=>{const{children:s,className:m,themeColor:n=!0,to:e,reloadDocument:c,href:i="",...r}=a,o={className:p(n&&"text-primary","hover:underline",m)};return e?t.jsx(l,{to:e,reloadDocument:c,...o,...r,children:s}):t.jsx("a",{href:i,...o,...r,children:s})};export{h as A};

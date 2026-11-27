@@ -23,6 +23,10 @@ class InvoiceController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->has('category') && $request->category) {
+            $query->where('category', $request->category);
+        }
+
         $invoices = $query->orderBy('issue_date', 'desc')->get();
         return response()->json($invoices);
     }
@@ -32,6 +36,7 @@ class InvoiceController extends Controller
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
+            'category' => 'nullable|string|max:50',
             'invoice_number' => 'nullable|string|unique:invoices,invoice_number',
             'currency_code' => 'required|string|max:10',
             'issue_date' => 'required|date',
@@ -67,6 +72,7 @@ class InvoiceController extends Controller
                 'invoice_number' => $invoiceNumber,
                 'client_id' => $validated['client_id'],
                 'project_id' => $validated['project_id'] ?? null,
+                'category' => !empty($validated['category']) ? $validated['category'] : ($validated['project_id'] ? 'Project Development' : 'General Service'),
                 'currency_code' => $validated['currency_code'],
                 'currency_symbol' => $currencySymbol,
                 'issue_date' => $validated['issue_date'],
@@ -92,6 +98,15 @@ class InvoiceController extends Controller
                 ]);
             }
 
+            // If linked to an hourly project, update total_hours_logged
+            if ($invoice->project_id) {
+                $project = \App\Models\Project::find($invoice->project_id);
+                if ($project && $project->billing_type === 'hourly') {
+                    $totalHours = array_sum(array_column($validated['items'], 'quantity'));
+                    $project->increment('total_hours_logged', $totalHours);
+                }
+            }
+
             $invoice->load(['client', 'project', 'items']);
             return response()->json($invoice, 201);
         });
@@ -108,6 +123,7 @@ class InvoiceController extends Controller
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
+            'category' => 'nullable|string|max:50',
             'invoice_number' => 'required|string|unique:invoices,invoice_number,' . $invoice->id,
             'currency_code' => 'required|string|max:10',
             'issue_date' => 'required|date',
@@ -140,6 +156,7 @@ class InvoiceController extends Controller
             $invoice->update([
                 'client_id' => $validated['client_id'],
                 'project_id' => $validated['project_id'] ?? null,
+                'category' => !empty($validated['category']) ? $validated['category'] : ($validated['project_id'] ? 'Project Development' : 'General Service'),
                 'currency_code' => $validated['currency_code'],
                 'currency_symbol' => $currencySymbol,
                 'issue_date' => $validated['issue_date'],
@@ -164,6 +181,15 @@ class InvoiceController extends Controller
                     'unit_price' => $item['unit_price'],
                     'total' => $itemTotal,
                 ]);
+            }
+
+            // If linked to an hourly project, update total_hours_logged
+            if ($invoice->project_id) {
+                $project = \App\Models\Project::find($invoice->project_id);
+                if ($project && $project->billing_type === 'hourly') {
+                    $totalHours = array_sum(array_column($validated['items'], 'quantity'));
+                    $project->increment('total_hours_logged', $totalHours);
+                }
             }
 
             $invoice->load(['client', 'project', 'items']);

@@ -2,12 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Client;
 use App\Models\Currency;
-use App\Models\Deal;
-use App\Models\Invoice;
-use App\Models\InvoiceItem;
-use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -16,349 +11,218 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Create Default Freelancer User
+        // 1. Admin User
         User::updateOrCreate(
             ['email' => 'admin@crm.local'],
             [
-                'name' => 'Freelancer Pro',
+                'name' => 'Admin',
                 'password' => Hash::make('password'),
             ]
         );
 
-        // 2. Currencies
+        // 2. Currencies - INR Base Currency for Indian Freelancer
+        // Exchange rates relative to INR: 1 Foreign Unit = X INR
         $currencies = [
-            ['code' => 'USD', 'symbol' => '$', 'name' => 'US Dollar', 'exchange_rate' => 1.0000, 'is_default' => true],
-            ['code' => 'EUR', 'symbol' => '€', 'name' => 'Euro', 'exchange_rate' => 0.9200, 'is_default' => false],
-            ['code' => 'GBP', 'symbol' => '£', 'name' => 'British Pound', 'exchange_rate' => 0.7900, 'is_default' => false],
-            ['code' => 'INR', 'symbol' => '₹', 'name' => 'Indian Rupee', 'exchange_rate' => 86.5000, 'is_default' => false],
-            ['code' => 'CAD', 'symbol' => 'CA$', 'name' => 'Canadian Dollar', 'exchange_rate' => 1.3800, 'is_default' => false],
-            ['code' => 'AUD', 'symbol' => 'A$', 'name' => 'Australian Dollar', 'exchange_rate' => 1.5500, 'is_default' => false],
+            ['code' => 'INR', 'symbol' => '₹', 'name' => 'Indian Rupee', 'exchange_rate' => 1.0000, 'is_default' => true],
+            ['code' => 'USD', 'symbol' => '$', 'name' => 'US Dollar', 'exchange_rate' => 86.5000, 'is_default' => false],
+            ['code' => 'EUR', 'symbol' => '€', 'name' => 'Euro', 'exchange_rate' => 93.2000, 'is_default' => false],
+            ['code' => 'GBP', 'symbol' => '£', 'name' => 'British Pound', 'exchange_rate' => 110.0000, 'is_default' => false],
+            ['code' => 'AED', 'symbol' => 'AED', 'name' => 'UAE Dirham', 'exchange_rate' => 23.5500, 'is_default' => false],
+            ['code' => 'CAD', 'symbol' => 'CA$', 'name' => 'Canadian Dollar', 'exchange_rate' => 62.5000, 'is_default' => false],
+            ['code' => 'AUD', 'symbol' => 'A$', 'name' => 'Australian Dollar', 'exchange_rate' => 56.2000, 'is_default' => false],
+            ['code' => 'SGD', 'symbol' => 'S$', 'name' => 'Singapore Dollar', 'exchange_rate' => 64.8000, 'is_default' => false],
         ];
 
         foreach ($currencies as $curr) {
             Currency::updateOrCreate(['code' => $curr['code']], $curr);
         }
 
-        // 3. Clients with client-wise currency usage
-        $clientsData = [
+        // 3. Sample Server / VPS Infrastructure Nodes
+        $server1 = \App\Models\Server::updateOrCreate(
+            ['ip_address' => '159.69.84.110'],
             [
-                'name' => 'Sarah Jenkins',
-                'company_name' => 'Acme Global Ventures',
-                'email' => 'sarah@acmeglobal.com',
-                'phone' => '+1 (555) 234-5678',
+                'name' => 'Hetzner Cloud CX31 - Germany',
+                'provider' => 'Hetzner',
+                'hostname' => 'vps01.cloudnode.eu',
+                'specs' => '4 vCPU / 8GB RAM / 160GB NVMe',
+                'monthly_cost' => 18.00,
                 'currency_code' => 'USD',
-                'address' => '742 Evergreen Terrace',
-                'city' => 'San Francisco',
-                'country' => 'United States',
-                'tax_id' => 'US-987654321',
-                'payment_terms' => 'Net 30',
-                'status' => 'active',
-                'notes' => 'Long-term retainer client for fullstack web application development.',
-            ],
-            [
-                'name' => 'Lukas Becker',
-                'company_name' => 'Nordic Tech Innovations',
-                'email' => 'lukas@nordictech.de',
-                'phone' => '+49 30 123456',
-                'currency_code' => 'EUR',
-                'address' => 'Friedrichstraße 44',
-                'city' => 'Berlin',
-                'country' => 'Germany',
-                'tax_id' => 'DE-123456789',
-                'payment_terms' => 'Net 15',
-                'status' => 'active',
-                'notes' => 'Requires EU compliant reverse charge VAT invoices. Pays in EUR.',
-            ],
-            [
-                'name' => 'Oliver Wright',
-                'company_name' => 'Sterling FinTech UK',
-                'email' => 'oliver@sterlingfintech.co.uk',
-                'phone' => '+44 20 7946 0991',
-                'currency_code' => 'GBP',
-                'address' => '10 Finsbury Square',
-                'city' => 'London',
-                'country' => 'United Kingdom',
-                'tax_id' => 'GB-999888777',
-                'payment_terms' => 'Net 30',
-                'status' => 'active',
-                'notes' => 'Financial dashboard and compliance tooling. Billed in GBP.',
-            ],
-            [
-                'name' => 'Aarav Patel',
-                'company_name' => 'Bharat Cloud Labs',
-                'email' => 'aarav@bharatcloud.in',
-                'phone' => '+91 98765 43210',
-                'currency_code' => 'INR',
-                'address' => 'Indiranagar 100ft Road',
-                'city' => 'Bengaluru',
-                'country' => 'India',
-                'tax_id' => '29ABCDE1234F1Z5',
-                'payment_terms' => 'Due on Receipt',
-                'status' => 'active',
-                'notes' => 'Domestic Indian projects. GST registered. Billed in INR.',
-            ],
-            [
-                'name' => 'Chloe Tremblay',
-                'company_name' => 'Toronto Media Labs',
-                'email' => 'chloe@torontomedia.ca',
-                'phone' => '+1 (416) 555-0199',
-                'currency_code' => 'CAD',
-                'address' => '250 Yonge Street',
-                'city' => 'Toronto',
-                'country' => 'Canada',
-                'tax_id' => 'CA-887766554',
-                'payment_terms' => 'Net 15',
-                'status' => 'lead',
-                'notes' => 'New inbound lead for interactive video streaming platform.',
-            ],
-        ];
+                'status' => 'running',
+                'notes' => 'Primary production server for client web apps and APIs.',
+            ]
+        );
 
-        $clients = [];
-        foreach ($clientsData as $c) {
-            $clients[$c['company_name']] = Client::updateOrCreate(['email' => $c['email']], $c);
-        }
-
-        // 4. Projects
-        $projectsData = [
+        $server2 = \App\Models\Server::updateOrCreate(
+            ['ip_address' => '165.227.45.92'],
             [
-                'client_id' => $clients['Acme Global Ventures']->id,
-                'name' => 'SaaS Analytics & Billing Platform',
-                'description' => 'Architecting and developing full-stack Laravel 13 + React SPA multi-tenant dashboard.',
-                'billing_type' => 'fixed',
-                'rate' => 12500.00,
+                'name' => 'DigitalOcean NYC3 - Web & DB Node',
+                'provider' => 'DigitalOcean',
+                'hostname' => 'nyc-dock01.srv',
+                'specs' => '2 vCPU / 4GB RAM / 80GB SSD',
+                'monthly_cost' => 24.00,
                 'currency_code' => 'USD',
-                'budget' => 12500.00,
-                'total_hours_logged' => 120,
-                'status' => 'in_progress',
-                'start_date' => now()->subMonths(1)->toDateString(),
-                'deadline' => now()->addMonths(2)->toDateString(),
-                'progress' => 65,
-            ],
-            [
-                'client_id' => $clients['Nordic Tech Innovations']->id,
-                'name' => 'Design System & Component Library',
-                'description' => 'Building modular Tailwind CSS + React 19 UI component library.',
-                'billing_type' => 'hourly',
-                'rate' => 95.00,
-                'currency_code' => 'EUR',
-                'budget' => 7600.00,
-                'total_hours_logged' => 48,
-                'status' => 'in_progress',
-                'start_date' => now()->subWeeks(3)->toDateString(),
-                'deadline' => now()->addWeeks(4)->toDateString(),
-                'progress' => 45,
-            ],
-            [
-                'client_id' => $clients['Sterling FinTech UK']->id,
-                'name' => 'Banking API Integration Gateway',
-                'description' => 'Secure Open Banking OAuth2 and webhook event processing pipeline.',
-                'billing_type' => 'fixed',
-                'rate' => 8400.00,
-                'currency_code' => 'GBP',
-                'budget' => 8400.00,
-                'total_hours_logged' => 80,
-                'status' => 'review',
-                'start_date' => now()->subMonths(2)->toDateString(),
-                'deadline' => now()->addDays(5)->toDateString(),
-                'progress' => 90,
-            ],
-            [
-                'client_id' => $clients['Bharat Cloud Labs']->id,
-                'name' => 'Mobile App Backend & Notification Service',
-                'description' => 'High throughput push notification service and user management API.',
-                'billing_type' => 'fixed',
-                'rate' => 250000.00,
-                'currency_code' => 'INR',
-                'budget' => 250000.00,
-                'total_hours_logged' => 160,
-                'status' => 'completed',
-                'start_date' => now()->subMonths(3)->toDateString(),
-                'deadline' => now()->subDays(10)->toDateString(),
-                'progress' => 100,
-            ],
-        ];
+                'status' => 'running',
+                'notes' => 'Shared cPanel and staging docker containers.',
+            ]
+        );
 
-        $projects = [];
-        foreach ($projectsData as $p) {
-            $projects[$p['name']] = Project::create($p);
-        }
+        // 4. Sample Hosting Subscriptions
+        $client = \App\Models\Client::first();
+        if ($client) {
+            \App\Models\HostingSubscription::updateOrCreate(
+                ['domain_name' => 'roddytech.com'],
+                [
+                    'client_id' => $client->id,
+                    'server_id' => $server1->id,
+                    'service_name' => 'Managed Cloud VPS & Laravel Stack',
+                    'server_ip' => '159.69.84.110',
+                    'billing_cycle' => 'monthly',
+                    'currency_code' => 'USD',
+                    'client_price' => 65.00,
+                    'provider_cost' => 18.00,
+                    'renewal_date' => now()->addDays(4)->toDateString(), // Expiring in 4 days!
+                    'status' => 'active',
+                    'auto_invoice' => true,
+                    'notes' => 'Includes daily offsite backups and 99.9% uptime SLA.',
+                ]
+            );
 
-        // 5. Deals / Pipelines
-        $dealsData = [
-            [
-                'client_id' => $clients['Acme Global Ventures']->id,
-                'title' => 'Phase 2 AI Automation Module',
-                'value' => 8500.00,
-                'currency_code' => 'USD',
-                'stage' => 'negotiation',
-                'probability' => 80,
-                'expected_close_date' => now()->addDays(14)->toDateString(),
-                'notes' => 'Client approved initial scope. Reviewing final service agreement.',
-            ],
-            [
-                'client_id' => $clients['Nordic Tech Innovations']->id,
-                'title' => 'Mobile App Migration to React Native',
-                'value' => 14000.00,
-                'currency_code' => 'EUR',
-                'stage' => 'proposal_sent',
-                'probability' => 60,
-                'expected_close_date' => now()->addDays(20)->toDateString(),
-                'notes' => 'Sent comprehensive architectural roadmap.',
-            ],
-            [
-                'client_id' => $clients['Sterling FinTech UK']->id,
-                'title' => 'SOC2 Security Audit Remediation',
-                'value' => 6200.00,
-                'currency_code' => 'GBP',
-                'stage' => 'qualified',
-                'probability' => 50,
-                'expected_close_date' => now()->addMonths(1)->toDateString(),
-                'notes' => 'Initial scoping call went great.',
-            ],
-            [
-                'client_id' => $clients['Toronto Media Labs']->id,
-                'title' => 'Video Streaming Dashboard CMS',
-                'value' => 9500.00,
-                'currency_code' => 'CAD',
-                'stage' => 'lead',
-                'probability' => 30,
-                'expected_close_date' => now()->addMonths(2)->toDateString(),
-                'notes' => 'Discovered via portfolio site.',
-            ],
-            [
-                'client_id' => $clients['Bharat Cloud Labs']->id,
-                'title' => 'Q4 Performance Tuning & Scaling Retainer',
-                'value' => 180000.00,
-                'currency_code' => 'INR',
-                'stage' => 'won',
-                'probability' => 100,
-                'expected_close_date' => now()->subDays(5)->toDateString(),
-                'notes' => 'Contract signed! Retainer active.',
-            ],
-        ];
+            // 5. Sample Documents (BRD & Project Proposal)
+            $project = \App\Models\Project::first();
+            \App\Models\Document::updateOrCreate(
+                ['title' => 'Roddy Tech - Full-Stack Platform BRD'],
+                [
+                    'doc_type' => 'brd',
+                    'client_id' => $client->id,
+                    'project_id' => $project?->id,
+                    'status' => 'approved',
+                    'version' => '1.2',
+                    'content' => "<h2>Roddy Tech - Full-Stack Platform BRD</h2>
+<p><strong>Version:</strong> 1.2 &nbsp;|&nbsp; <strong>Status:</strong> Approved</p>
+<hr />
+<h3>1. Executive Summary &amp; Purpose</h3>
+<p>Build a scalable freelancer and client deliverables hub with multi-currency invoicing, VPS infrastructure tracking, and automated renewal workflows.</p>
 
-        foreach ($dealsData as $d) {
-            Deal::create($d);
-        }
+<h3>2. Business Objectives</h3>
+<ul>
+    <li>Automate invoice creation from hourly logs and recurring hosting plans.</li>
+    <li>Provide real-time INR take-home profit calculations based on daily currency rates.</li>
+    <li>Maintain high security with Sanctum token authentication and SQLite/MySQL backends.</li>
+</ul>
 
-        // 6. Invoices with client-wise currency usage
-        $invoicesData = [
-            [
-                'invoice_number' => 'INV-2026-0001',
-                'client_id' => $clients['Acme Global Ventures']->id,
-                'project_id' => $projects['SaaS Analytics & Billing Platform']->id,
-                'currency_code' => 'USD',
-                'currency_symbol' => '$',
-                'issue_date' => now()->subDays(25)->toDateString(),
-                'due_date' => now()->addDays(5)->toDateString(),
-                'subtotal' => 6250.00,
-                'tax_rate' => 0.00,
-                'tax_amount' => 0.00,
-                'discount' => 0.00,
-                'total' => 6250.00,
-                'status' => 'paid',
-                'payment_method' => 'Stripe',
-                'paid_at' => now()->subDays(10),
-                'notes' => 'Milestone 1: Wireframing and Core API endpoints deliverable.',
-                'items' => [
-                    ['description' => 'Architecture & Schema Design', 'quantity' => 1, 'unit_price' => 2500.00, 'total' => 2500.00],
-                    ['description' => 'Core REST API Scaffolding & Auth', 'quantity' => 1, 'unit_price' => 3750.00, 'total' => 3750.00],
-                ],
-            ],
-            [
-                'invoice_number' => 'INV-2026-0002',
-                'client_id' => $clients['Nordic Tech Innovations']->id,
-                'project_id' => $projects['Design System & Component Library']->id,
-                'currency_code' => 'EUR',
-                'currency_symbol' => '€',
-                'issue_date' => now()->subDays(10)->toDateString(),
-                'due_date' => now()->addDays(5)->toDateString(),
-                'subtotal' => 4560.00,
-                'tax_rate' => 19.00,
-                'tax_amount' => 866.40,
-                'discount' => 0.00,
-                'total' => 5426.40,
-                'status' => 'sent',
-                'payment_method' => 'SEPA Bank Wire',
-                'paid_at' => null,
-                'notes' => 'Sprint 1 & 2 design system components delivered. Bank: DE89 3704 0044 0532 0130 00',
-                'items' => [
-                    ['description' => 'Frontend UI Components (Button, Form, Table, Modal)', 'quantity' => 32, 'unit_price' => 95.00, 'total' => 3040.00],
-                    ['description' => 'Documentation & Storybook Integration', 'quantity' => 16, 'unit_price' => 95.00, 'total' => 1520.00],
-                ],
-            ],
-            [
-                'invoice_number' => 'INV-2026-0003',
-                'client_id' => $clients['Sterling FinTech UK']->id,
-                'project_id' => $projects['Banking API Integration Gateway']->id,
-                'currency_code' => 'GBP',
-                'currency_symbol' => '£',
-                'issue_date' => now()->subDays(40)->toDateString(),
-                'due_date' => now()->subDays(10)->toDateString(),
-                'subtotal' => 4200.00,
-                'tax_rate' => 20.00,
-                'tax_amount' => 840.00,
-                'discount' => 200.00,
-                'total' => 4840.00,
-                'status' => 'overdue',
-                'payment_method' => 'BACS Transfer',
-                'paid_at' => null,
-                'notes' => 'Milestone 2 deliverable. Friendly reminder: this invoice is past due.',
-                'items' => [
-                    ['description' => 'Open Banking API Connector & Testing', 'quantity' => 1, 'unit_price' => 4200.00, 'total' => 4200.00],
-                ],
-            ],
-            [
-                'invoice_number' => 'INV-2026-0004',
-                'client_id' => $clients['Bharat Cloud Labs']->id,
-                'project_id' => $projects['Mobile App Backend & Notification Service']->id,
-                'currency_code' => 'INR',
-                'currency_symbol' => '₹',
-                'issue_date' => now()->subDays(15)->toDateString(),
-                'due_date' => now()->subDays(1)->toDateString(),
-                'subtotal' => 250000.00,
-                'tax_rate' => 18.00,
-                'tax_amount' => 45000.00,
-                'discount' => 0.00,
-                'total' => 295000.00,
-                'status' => 'paid',
-                'payment_method' => 'NEFT / UPI',
-                'paid_at' => now()->subDays(2),
-                'notes' => 'Project completion milestone. GST invoice. Paid via NEFT.',
-                'items' => [
-                    ['description' => 'Complete Backend & Notification Service Release', 'quantity' => 1, 'unit_price' => 250000.00, 'total' => 250000.00],
-                ],
-            ],
-            [
-                'invoice_number' => 'INV-2026-0005',
-                'client_id' => $clients['Acme Global Ventures']->id,
-                'project_id' => $projects['SaaS Analytics & Billing Platform']->id,
-                'currency_code' => 'USD',
-                'currency_symbol' => '$',
-                'issue_date' => now()->toDateString(),
-                'due_date' => now()->addDays(30)->toDateString(),
-                'subtotal' => 6250.00,
-                'tax_rate' => 0.00,
-                'tax_amount' => 0.00,
-                'discount' => 0.00,
-                'total' => 6250.00,
-                'status' => 'draft',
-                'payment_method' => 'Stripe',
-                'paid_at' => null,
-                'notes' => 'Final delivery and handover milestone. Pending sign-off.',
-                'items' => [
-                    ['description' => 'Final QA, Production Deployment & Documentation', 'quantity' => 1, 'unit_price' => 6250.00, 'total' => 6250.00],
-                ],
-            ],
-        ];
+<h3>3. Functional Requirements &amp; Architecture</h3>
+<table style=\"width:100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 10px;\">
+    <thead>
+        <tr style=\"background-color: #f3f4f6;\">
+            <th style=\"border: 1px solid #d1d5db; padding: 8px; text-align: left;\">Module</th>
+            <th style=\"border: 1px solid #d1d5db; padding: 8px; text-align: left;\">Specification</th>
+            <th style=\"border: 1px solid #d1d5db; padding: 8px; text-align: left;\">Target Deliverable</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\"><strong>FR-1 Multi-Currency Hub</strong></td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Client-specific currencies (USD, EUR, GBP) converted in real time to base INR (₹)</td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Live exchange rates</td>
+        </tr>
+        <tr>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\"><strong>FR-2 Infrastructure Monitor</strong></td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Track VPS nodes (Hetzner, DO) and display net margin per node</td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Server margin tracker</td>
+        </tr>
+        <tr>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\"><strong>FR-3 Document Creator</strong></td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Word-style document creation with tables, formatting and inline images</td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Rich text editor</td>
+        </tr>
+    </tbody>
+</table>
 
-        foreach ($invoicesData as $inv) {
-            $items = $inv['items'];
-            unset($inv['items']);
-            $invoice = Invoice::create($inv);
-            foreach ($items as $item) {
-                $invoice->items()->create($item);
-            }
+<h3>4. Non-Functional Specifications</h3>
+<ul>
+    <li>P95 response times under 250ms across all endpoints.</li>
+    <li>Responsive mobile &amp; desktop interface powered by Tailwind CSS.</li>
+</ul>",
+                ]
+            );
+
+            \App\Models\Document::updateOrCreate(
+                ['title' => 'E-Commerce Cloud Migration Proposal'],
+                [
+                    'doc_type' => 'proposal',
+                    'client_id' => $client->id,
+                    'project_id' => $project?->id,
+                    'status' => 'in_review',
+                    'version' => '1.0',
+                    'content' => "<h2>E-Commerce Cloud Migration Proposal</h2>
+<p><strong>Prepared For:</strong> Roddy Tech &nbsp;|&nbsp; <strong>Commercial Scope</strong></p>
+<hr />
+<h3>1. Project Overview</h3>
+<p>Migration of legacy shared hosting assets to dedicated Hetzner Cloud NVMe instances with Docker containerization and automated SSL.</p>
+
+<h3>2. Scope &amp; Milestones</h3>
+<table style=\"width:100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 10px;\">
+    <thead>
+        <tr style=\"background-color: #f3f4f6;\">
+            <th style=\"border: 1px solid #d1d5db; padding: 8px; text-align: left;\">Milestone</th>
+            <th style=\"border: 1px solid #d1d5db; padding: 8px; text-align: left;\">Deliverables</th>
+            <th style=\"border: 1px solid #d1d5db; padding: 8px; text-align: left;\">Timeline</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\"><strong>Milestone 1</strong></td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Server provisioning, Nginx reverse proxy, staging DB migration</td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Week 1</td>
+        </tr>
+        <tr>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\"><strong>Milestone 2</strong></td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Frontend cache tuning (Redis + Cloudflare CDN)</td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Week 2</td>
+        </tr>
+        <tr>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\"><strong>Milestone 3</strong></td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">DNS cutover and 14 days zero-downtime monitoring</td>
+            <td style=\"border: 1px solid #d1d5db; padding: 8px;\">Week 3</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>3. Commercial Investment</h3>
+<ul>
+    <li><strong>Total Scope:</strong> $1,200.00 USD (≈ ₹1,03,800 INR)</li>
+    <li><strong>Terms:</strong> 50% Upfront deposit, 50% upon final sign-off.</li>
+</ul>",
+                ]
+            );
+
+            // 6. Sample Folders & Files
+            $contractsFolder = \App\Models\Folder::updateOrCreate(
+                ['name' => 'Signed Contracts & SOWs'],
+                [
+                    'client_id' => $client->id,
+                    'project_id' => $project?->id,
+                    'color' => '#10B981', // emerald
+                ]
+            );
+
+            $specsFolder = \App\Models\Folder::updateOrCreate(
+                ['name' => 'Architecture & Specs'],
+                [
+                    'client_id' => $client->id,
+                    'project_id' => $project?->id,
+                    'color' => '#6366F1', // indigo
+                ]
+            );
+
+            $credentialsFolder = \App\Models\Folder::updateOrCreate(
+                ['name' => 'Staging & SSH Credentials'],
+                [
+                    'client_id' => $client->id,
+                    'project_id' => $project?->id,
+                    'color' => '#F59E0B', // amber
+                ]
+            );
         }
     }
 }

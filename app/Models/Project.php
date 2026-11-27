@@ -24,6 +24,8 @@ class Project extends Model
         'start_date',
         'deadline',
         'progress',
+        'tasks',
+        'milestones',
     ];
 
     protected function casts(): array
@@ -35,6 +37,8 @@ class Project extends Model
             'progress' => 'integer',
             'start_date' => 'date',
             'deadline' => 'date',
+            'tasks' => 'array',
+            'milestones' => 'array',
         ];
     }
 
@@ -46,5 +50,15 @@ class Project extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(CrmFile::class);
     }
 }

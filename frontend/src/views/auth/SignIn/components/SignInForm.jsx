@@ -29,8 +29,8 @@ const SignInForm = (props) => {
         control,
     } = useForm({
         defaultValues: {
-            email: 'admin-01@ecme.com',
-            password: '123Qwe',
+            email: 'admin@crm.local',
+            password: 'password',
         },
         resolver: zodResolver(validationSchema),
     })

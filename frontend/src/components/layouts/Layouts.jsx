@@ -1,29 +1,46 @@
-import { Suspense } from 'react'
-import Loading from '@/components/shared/Loading'
+import { Suspense, useEffect } from 'react'
+import { useLocation } from 'react-router'
+import PicaLayout from '@/components/pica/PicaLayout'
+import authRoute from '@/configs/routes.config/authRoute'
 import { useAuth } from '@/auth'
-import { useThemeStore } from '@/store/themeStore'
-import PostLoginLayout from './PostLoginLayout'
-import PreLoginLayout from './PreLoginLayout'
+
+const AUTH_PATHS = ['/sign-in', '/login', '/forgot-password', '/reset-password', '/sign-up']
 
 const Layout = ({ children }) => {
-    const layoutType = useThemeStore((state) => state.layout.type)
-
+    const location = useLocation()
     const { authenticated } = useAuth()
+
+    const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
+    const isAuthRoute =
+        AUTH_PATHS.includes(normalizedPath) ||
+        authRoute.some((route) => route.path === normalizedPath)
+
+    useEffect(() => {
+        if (isAuthRoute || !authenticated) {
+            document.body.classList.add('auth-page')
+            document.body.classList.remove('nav-hidden')
+        } else {
+            document.body.classList.remove('auth-page')
+        }
+        return () => {
+            document.body.classList.remove('auth-page')
+        }
+    }, [isAuthRoute, authenticated, normalizedPath])
 
     return (
         <Suspense
             fallback={
-                <div className="flex flex-auto flex-col h-[100vh]">
-                    <Loading loading={true} />
+                <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <span className="dot"></span>
                 </div>
             }
         >
-            {authenticated ? (
-                <PostLoginLayout layoutType={layoutType}>
-                    {children}
-                </PostLoginLayout>
+            {isAuthRoute || !authenticated ? (
+                // Standalone full-page auth layout without dashboard chrome
+                children
             ) : (
-                <PreLoginLayout>{children}</PreLoginLayout>
+                // Authenticated dashboard workspace with sidebar and header
+                <PicaLayout>{children}</PicaLayout>
             )}
         </Suspense>
     )

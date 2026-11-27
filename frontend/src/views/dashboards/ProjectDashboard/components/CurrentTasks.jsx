@@ -10,12 +10,12 @@ import dayjs from 'dayjs'
 import { Link } from 'react-router'
 
 export const labelClass = {
-    'In Progress': 'bg-sky-200 dark:bg-sky-900/40 dark:text-sky-300',
-    Completed: 'bg-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300',
-    Pending: 'bg-amber-200 dark:bg-amber-900/40 dark:text-amber-300',
-    High: 'bg-red-200 dark:bg-red-900/40 dark:text-red-300',
-    Medium: 'bg-orange-200 dark:bg-orange-900/40 dark:text-orange-300',
-    Low: 'bg-purple-200 dark:bg-purple-900/40 dark:text-purple-300',
+    'In Progress': 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
+    Completed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+    Pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+    High: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
+    Medium: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+    Low: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
 }
 
 const CurrentTasks = ({ data = [] }) => {
@@ -46,62 +46,59 @@ const CurrentTasks = ({ data = [] }) => {
                 </Link>
             </div>
             <div className="mt-4">
-                {tasks.map((task, index) => (
-                    <div
-                        key={task.id}
-                        className={classNames(
-                            'flex items-center justify-between py-4 border-gray-200 dark:border-gray-600',
-                            !isLastChild(tasks, index) && 'border-b',
-                        )}
-                    >
-                        <div className="flex items-center gap-4">
-                            <button
-                                className="text-[26px] cursor-pointer"
-                                role="button"
-                                type="button"
-                                onClick={() => handleChange(task.id)}
-                            >
-                                {task.checked ? (
-                                    <TbCircleCheckFilled className="text-primary-600" />
-                                ) : (
-                                    <TbCircleCheck className="hover:text-primary-600" />
-                                )}
-                            </button>
-                            <div>
-                                <div
-                                    className={classNames(
-                                        'heading-text font-bold mb-1',
-                                        task.checked &&
-                                            'line-through opacity-50',
-                                    )}
+                {tasks.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-gray-400">
+                        No tasks yet. Create a project to track deliverables.
+                    </div>
+                ) : (
+                    tasks.map((task, index) => (
+                        <div
+                            key={task.id}
+                            className={classNames(
+                                'flex items-center justify-between py-3 border-gray-200 dark:border-gray-700',
+                                !isLastChild(tasks, index) && 'border-b',
+                            )}
+                        >
+                            <div className="flex items-center gap-3">
+                                <button
+                                    className="text-2xl cursor-pointer"
+                                    role="button"
+                                    type="button"
+                                    onClick={() => handleChange(task.id)}
                                 >
-                                    {task.name}
-                                </div>
-                                <div className="flex items-center gap-2 text-xs text-gray-500">
-                                    <div className="flex items-center gap-1">
-                                        <TbCalendar className="text-lg" />
-                                        {task.dueDate
-                                            ? dayjs(task.dueDate).format(
-                                                  'MMMM DD',
-                                              )
-                                            : '-'}
+                                    {task.checked ? (
+                                        <TbCircleCheckFilled className="text-primary-600" />
+                                    ) : (
+                                        <TbCircleCheck className="hover:text-primary-600 text-gray-400" />
+                                    )}
+                                </button>
+                                <div>
+                                    <div
+                                        className={classNames(
+                                            'font-semibold text-sm mb-0.5 text-gray-900 dark:text-gray-100',
+                                            task.checked && 'line-through opacity-50',
+                                        )}
+                                    >
+                                        {task.name}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs text-gray-400">
+                                        <div className="flex items-center gap-1">
+                                            <TbCalendar className="text-sm" />
+                                            {task.dueDate
+                                                ? dayjs(task.dueDate).format('MMMM DD')
+                                                : '-'}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
+                            <div>
+                                <Tag className={`text-xs ${task.priority ? labelClass[task.priority] : ''}`}>
+                                    {task.priority}
+                                </Tag>
+                            </div>
                         </div>
-                        <div>
-                            <Tag
-                                className={`mr-2 rtl:ml-2 mb-2 ${
-                                    task.priority
-                                        ? labelClass[task.priority]
-                                        : ''
-                                }`}
-                            >
-                                {task.priority}
-                            </Tag>
-                        </div>
-                    </div>
-                ))}
+                    ))
+                )}
             </div>
         </Card>
     )

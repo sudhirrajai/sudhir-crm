@@ -5,19 +5,29 @@ use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\CurrencyController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DealController;
+use App\Http\Controllers\Api\DocumentController;
+use App\Http\Controllers\Api\FileManagerController;
+use App\Http\Controllers\Api\HostingController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\ServerController;
 use Illuminate\Support\Facades\Route;
 
-// Public Auth routes
+// Public Auth routes (Register is disabled as requested)
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/sign-in', [AuthController::class, 'login']);
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/sign-up', [AuthController::class, 'register']);
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/change-password', [AuthController::class, 'changePassword']);
+Route::post('/logout', [AuthController::class, 'logout']);
+Route::post('/sign-out', [AuthController::class, 'logout']);
 
 // CRM Endpoints (can be accessed with or without sanctum auth for seamless local experience)
 Route::get('/dashboard', [DashboardController::class, 'index']);
-Route::get('/currencies', [CurrencyController::class, 'index']);
+
+// Currencies
+Route::apiResource('currencies', CurrencyController::class);
+Route::post('/currencies/{currency}/set-default', [CurrencyController::class, 'setDefault']);
 
 // Clients
 Route::apiResource('clients', ClientController::class);
@@ -31,6 +41,35 @@ Route::apiResource('deals', DealController::class);
 // Invoices
 Route::apiResource('invoices', InvoiceController::class);
 Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markAsPaid']);
+
+// VPS, Hosting Subscriptions & Server Margin Tracker
+Route::apiResource('servers', ServerController::class);
+Route::apiResource('hosting-subscriptions', HostingController::class);
+Route::post('/hosting-subscriptions/{subscription}/generate-invoice', [HostingController::class, 'generateInvoice']);
+Route::post('/hosting-subscriptions/{subscription}/renew', [HostingController::class, 'renewSubscription']);
+
+// Document & Proposal Creator (BRD, Proposals, Timelines, SOW, Custom Types)
+Route::get('/documents/types', [DocumentController::class, 'getTypes']);
+Route::post('/documents/types', [DocumentController::class, 'storeType']);
+Route::get('/documents/templates', [DocumentController::class, 'getTemplates']);
+Route::post('/documents/upload-image', [DocumentController::class, 'uploadImage']);
+Route::apiResource('documents', DocumentController::class);
+
+// AI Document Agent & Studio Settings
+Route::get('/settings/ai', [\App\Http\Controllers\Api\AiController::class, 'getSettings']);
+Route::post('/settings/ai', [\App\Http\Controllers\Api\AiController::class, 'updateSettings']);
+Route::post('/ai/test-connection', [\App\Http\Controllers\Api\AiController::class, 'testConnection']);
+Route::post('/ai/generate-document', [\App\Http\Controllers\Api\AiController::class, 'generateDocument']);
+
+// File & Folder Manager (Client & Project Docs Repository)
+Route::get('/files', [FileManagerController::class, 'index']);
+Route::post('/files/folders', [FileManagerController::class, 'createFolder']);
+Route::put('/files/folders/{folder}', [FileManagerController::class, 'updateFolder']);
+Route::delete('/files/folders/{folder}', [FileManagerController::class, 'deleteFolder']);
+Route::post('/files/upload', [FileManagerController::class, 'uploadFile']);
+Route::put('/files/{file}', [FileManagerController::class, 'updateFile']);
+Route::delete('/files/{file}', [FileManagerController::class, 'deleteFile']);
+Route::get('/files/{file}/download', [FileManagerController::class, 'downloadFile']);
 
 // Protected user routes
 Route::middleware('auth:sanctum')->group(function () {

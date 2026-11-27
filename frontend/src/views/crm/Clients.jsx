@@ -1,26 +1,5 @@
-import { useState, useEffect } from 'react'
-import {
-    Card,
-    Button,
-    Input,
-    Badge,
-    Tag,
-    Dialog,
-    Spinner,
-    toast,
-    Notification,
-} from '@/components/ui'
-import {
-    PiUsersDuotone,
-    PiPlusBold,
-    PiMagnifyingGlassBold,
-    PiPencilSimpleBold,
-    PiTrashBold,
-    PiCurrencyCircleDollarDuotone,
-    PiEnvelopeSimpleBold,
-    PiPhoneBold,
-    PiBuildingsBold,
-} from 'react-icons/pi'
+import { useState, useEffect, useMemo } from 'react'
+import PicaSelect from '@/components/ui/PicaSelect'
 import {
     apiGetClients,
     apiGetCurrencies,
@@ -40,6 +19,7 @@ const Clients = () => {
     // Modal state
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingClient, setEditingClient] = useState(null)
+    const [submitting, setSubmitting] = useState(false)
     const [formData, setFormData] = useState({
         name: '',
         company_name: '',
@@ -50,7 +30,7 @@ const Clients = () => {
         city: '',
         country: '',
         tax_id: '',
-        payment_terms: 'Net 30',
+        payment_terms: 'Net 15',
         status: 'active',
         notes: '',
     })
@@ -62,15 +42,10 @@ const Clients = () => {
                 apiGetClients({ search: search || undefined }),
                 apiGetCurrencies(),
             ])
-            setClients(clientResp)
-            setCurrencies(currResp)
+            setClients(Array.isArray(clientResp) ? clientResp : (clientResp?.clients || clientResp?.data || []))
+            setCurrencies(Array.isArray(currResp) ? currResp : (currResp?.currencies || []))
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    Failed to fetch clients
-                </Notification>,
-            )
+            console.error('Failed to fetch clients', err)
         } finally {
             setLoading(false)
         }
@@ -78,7 +53,7 @@ const Clients = () => {
 
     useEffect(() => {
         fetchClients()
-    }, [search])
+    }, [])
 
     const handleOpenCreate = () => {
         setEditingClient(null)
@@ -87,12 +62,12 @@ const Clients = () => {
             company_name: '',
             email: '',
             phone: '',
-            currency_code: currencies[0]?.code || 'USD',
+            currency_code: 'USD',
             address: '',
             city: '',
             country: '',
             tax_id: '',
-            payment_terms: 'Net 30',
+            payment_terms: 'Net 15',
             status: 'active',
             notes: '',
         })
@@ -111,7 +86,7 @@ const Clients = () => {
             city: client.city || '',
             country: client.country || '',
             tax_id: client.tax_id || '',
-            payment_terms: client.payment_terms || 'Net 30',
+            payment_terms: client.payment_terms || 'Net 15',
             status: client.status || 'active',
             notes: client.notes || '',
         })
@@ -121,30 +96,32 @@ const Clients = () => {
     const handleSave = async (e) => {
         e.preventDefault()
         try {
+            setSubmitting(true)
+            const payload = {
+                name: formData.name,
+                company_name: formData.company_name || null,
+                email: formData.email,
+                phone: formData.phone || null,
+                currency_code: formData.currency_code || 'USD',
+                address: formData.address || null,
+                city: formData.city || null,
+                country: formData.country || null,
+                tax_id: formData.tax_id || null,
+                payment_terms: formData.payment_terms || 'Net 15',
+                status: formData.status || 'active',
+                notes: formData.notes || null,
+            }
             if (editingClient) {
-                await apiUpdateClient(editingClient.id, formData)
-                toast.push(
-                    <Notification type="success" title="Success">
-                        Client updated successfully!
-                    </Notification>,
-                )
+                await apiUpdateClient(editingClient.id, payload)
             } else {
-                await apiCreateClient(formData)
-                toast.push(
-                    <Notification type="success" title="Success">
-                        Client created successfully!
-                    </Notification>,
-                )
+                await apiCreateClient(payload)
             }
             setDialogOpen(false)
             fetchClients()
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    {err?.response?.data?.message || 'Failed to save client'}
-                </Notification>,
-            )
+            alert(err.response?.data?.message || err.message || 'Failed to save client')
+        } finally {
+            setSubmitting(false)
         }
     }
 
@@ -152,372 +129,325 @@ const Clients = () => {
         if (!window.confirm('Are you sure you want to delete this client?')) return
         try {
             await apiDeleteClient(id)
-            toast.push(
-                <Notification type="success" title="Deleted">
-                    Client deleted successfully
-                </Notification>,
-            )
             fetchClients()
         } catch (err) {
             console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    Failed to delete client
-                </Notification>,
-            )
         }
     }
 
-    const filteredClients = clients.filter((c) => {
-        const matchesCurr = selectedCurrency === 'ALL' || c.currency_code === selectedCurrency
-        const matchesStatus = selectedStatus === 'ALL' || c.status === selectedStatus
-        return matchesCurr && matchesStatus
-    })
+    const filteredClients = useMemo(() => {
+        return (Array.isArray(clients) ? clients : []).filter((c) => {
+            const matchesSearch =
+                !search ||
+                (c.name && c.name.toLowerCase().includes(search.toLowerCase())) ||
+                (c.company_name && c.company_name.toLowerCase().includes(search.toLowerCase())) ||
+                (c.email && c.email.toLowerCase().includes(search.toLowerCase()))
+            const matchesCurrency = selectedCurrency === 'ALL' || c.currency_code === selectedCurrency
+            const matchesStatus = selectedStatus === 'ALL' || c.status === selectedStatus
+            return matchesSearch && matchesCurrency && matchesStatus
+        })
+    }, [clients, search, selectedCurrency, selectedStatus])
 
     return (
-        <div className="flex flex-col gap-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            {/* Pica Page Head */}
+            <div className="page-head">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <PiUsersDuotone className="text-primary-600 text-2xl" /> Freelancer Clients
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                        Manage your clients and their customized billing currencies (USD, EUR, GBP, INR, etc.)
+                    <h1>Clients</h1>
+                    <p className="lede">
+                        {clients.length} accounts · client billing currency, outstanding invoices, and projects.
                     </p>
                 </div>
-                <Button variant="solid" onClick={handleOpenCreate} className="flex items-center gap-1.5">
-                    <PiPlusBold /> Add New Client
-                </Button>
+                <div className="page-actions">
+                    <button type="button" className="btn btn--primary" onClick={handleOpenCreate}>
+                        <svg className="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+                        New client
+                    </button>
+                </div>
             </div>
 
-            {/* Filter Toolbar */}
-            <Card className="p-4 border border-gray-200 dark:border-gray-700">
-                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-                    <div className="flex-1 max-w-md">
-                        <Input
-                            placeholder="Search client by name, company, or email..."
-                            prefix={<PiMagnifyingGlassBold className="text-lg text-gray-400" />}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-                    </div>
+            {/* Pica Toolbar */}
+            <div className="toolbar">
+                <label className="search">
+                    <svg className="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                    <span className="sr-only">Search clients</span>
+                    <input
+                        type="search"
+                        placeholder="Search clients…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                </label>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-gray-500 uppercase">Currency:</span>
-                        <div className="flex flex-wrap gap-1">
-                            <Tag
-                                className={`cursor-pointer ${selectedCurrency === 'ALL' ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
-                                onClick={() => setSelectedCurrency('ALL')}
-                            >
-                                All
-                            </Tag>
-                            {currencies.map((curr) => (
-                                <Tag
-                                    key={curr.code}
-                                    className={`cursor-pointer ${selectedCurrency === curr.code ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
-                                    onClick={() => setSelectedCurrency(curr.code)}
-                                >
-                                    {curr.symbol} {curr.code}
-                                </Tag>
-                            ))}
-                        </div>
-
-                        <span className="text-xs font-semibold text-gray-500 uppercase ml-2">Status:</span>
-                        <div className="flex gap-1">
-                            {['ALL', 'active', 'lead', 'inactive'].map((st) => (
-                                <Tag
-                                    key={st}
-                                    className={`cursor-pointer capitalize ${selectedStatus === st ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
-                                    onClick={() => setSelectedStatus(st)}
-                                >
-                                    {st}
-                                </Tag>
-                            ))}
-                        </div>
-                    </div>
+                <div className="chips" role="group" aria-label="Filter by currency">
+                    <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={selectedCurrency === 'ALL'}
+                        onClick={() => setSelectedCurrency('ALL')}
+                    >
+                        All Currencies
+                    </button>
+                    {(Array.isArray(currencies) ? currencies : []).map((curr) => (
+                        <button
+                            key={curr.code}
+                            type="button"
+                            className="chip"
+                            aria-pressed={selectedCurrency === curr.code}
+                            onClick={() => setSelectedCurrency(curr.code)}
+                        >
+                            {curr.code}
+                        </button>
+                    ))}
                 </div>
-            </Card>
 
-            {/* Clients Table */}
-            <Card className="border border-gray-200 dark:border-gray-700 overflow-hidden">
-                {loading ? (
-                    <div className="flex h-64 items-center justify-center">
-                        <Spinner size={36} />
+                <span className="toolbar-end t-sm t-3">
+                    <span className="num">{filteredClients.length}</span> clients
+                </span>
+            </div>
+
+            {/* Pica Clients Table Card */}
+            <div className="card">
+                {loading && clients.length === 0 ? (
+                    <div style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                        <div className="spinner" style={{ margin: '0 auto var(--s-3)' }}></div>
+                        <p className="t-sm t-3">Loading clients…</p>
                     </div>
                 ) : filteredClients.length === 0 ? (
-                    <div className="text-center py-12 text-gray-500 text-sm">
-                        No clients found matching the selected filters.
+                    <div style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                        <p className="t-sm t-3">No clients match the selected criteria.</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm text-gray-600 dark:text-gray-300">
-                            <thead className="bg-gray-50 dark:bg-gray-800/60 text-xs uppercase font-semibold text-gray-500 border-b border-gray-200 dark:border-gray-700">
+                    <div className="table-scroll">
+                        <table className="table">
+                            <thead>
                                 <tr>
-                                    <th className="px-6 py-3.5">Client & Company</th>
-                                    <th className="px-6 py-3.5">Contact Info</th>
-                                    <th className="px-6 py-3.5">Billing Currency</th>
-                                    <th className="px-6 py-3.5">Payment Terms</th>
-                                    <th className="px-6 py-3.5">Lifetime Billed</th>
-                                    <th className="px-6 py-3.5">Outstanding</th>
-                                    <th className="px-6 py-3.5">Status</th>
-                                    <th className="px-6 py-3.5 text-right">Actions</th>
+                                    <th scope="col">Client / Company</th>
+                                    <th scope="col">Contact</th>
+                                    <th scope="col">Currency</th>
+                                    <th scope="col">Payment Terms</th>
+                                    <th scope="col" className="num">Outstanding</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col" className="ta-r">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                                {filteredClients.map((client) => (
-                                    <tr key={client.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="font-semibold text-gray-900 dark:text-gray-100">
-                                                {client.name}
-                                            </div>
-                                            <div className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
-                                                <PiBuildingsBold /> {client.company_name || 'Individual'}
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="text-xs flex items-center gap-1 text-gray-700 dark:text-gray-300">
-                                                <PiEnvelopeSimpleBold /> {client.email}
-                                            </div>
-                                            {client.phone && (
-                                                <div className="text-xs flex items-center gap-1 text-gray-400 mt-0.5">
-                                                    <PiPhoneBold /> {client.phone}
+                            <tbody>
+                                {filteredClients.map((client) => {
+                                    const initials = (client.company_name || client.name || 'CL')
+                                        .substring(0, 2)
+                                        .toUpperCase()
+
+                                    return (
+                                        <tr key={client.id}>
+                                            <td>
+                                                <span className="who">
+                                                    <span className="avatar avatar--sm avatar--ink">{initials}</span>
+                                                    <span>
+                                                        <strong>{client.company_name || client.name}</strong>
+                                                        <small className="t-3">{client.name}</small>
+                                                    </span>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div>
+                                                    <span className="t-sm d-block">{client.email || '-'}</span>
+                                                    <small className="t-3">{client.phone || ''}</small>
                                                 </div>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                                                <PiCurrencyCircleDollarDuotone className="text-sm" />
-                                                {client.currency_code}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 text-xs font-medium text-gray-600 dark:text-gray-300">
-                                            {client.payment_terms || 'Net 30'}
-                                        </td>
-                                        <td className="px-6 py-4 font-semibold text-gray-900 dark:text-gray-100">
-                                            {client.currency_code} {Number(client.total_billed || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="px-6 py-4 font-semibold text-amber-600 dark:text-amber-400">
-                                            {Number(client.outstanding || 0) > 0 ? (
-                                                `${client.currency_code} ${Number(client.outstanding).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                                            ) : (
-                                                <span className="text-gray-400 font-normal">None</span>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <Tag
-                                                className={`text-xs font-semibold capitalize ${
-                                                    client.status === 'active'
-                                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
-                                                        : client.status === 'lead'
-                                                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
-                                                        : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
-                                                }`}
-                                            >
-                                                {client.status}
-                                            </Tag>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Button
-                                                    size="xs"
-                                                    variant="default"
-                                                    icon={<PiPencilSimpleBold />}
-                                                    onClick={() => handleOpenEdit(client)}
-                                                />
-                                                <Button
-                                                    size="xs"
-                                                    variant="default"
-                                                    className="text-rose-600 hover:text-rose-700"
-                                                    icon={<PiTrashBold />}
-                                                    onClick={() => handleDelete(client.id)}
-                                                />
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
+                                            </td>
+                                            <td>
+                                                <span className="badge badge--yellow">{client.currency_code}</span>
+                                            </td>
+                                            <td className="t-sm">{client.payment_terms || 'Net 15'}</td>
+                                            <td className="num">
+                                                {client.currency_code} {Number(client.outstanding || 0).toLocaleString()}
+                                            </td>
+                                            <td>
+                                                <span className={`status ${client.status === 'active' ? 'is-good' : 'is-alert'}`}>
+                                                    {client.status || 'active'}
+                                                </span>
+                                            </td>
+                                            <td className="ta-r">
+                                                <div className="row gap-1" style={{ justifyContent: 'flex-end' }}>
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Edit Client"
+                                                        onClick={() => handleOpenEdit(client)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit"/></svg>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Delete Client"
+                                                        onClick={() => handleDelete(client.id)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )
+                                })}
                             </tbody>
                         </table>
                     </div>
                 )}
-            </Card>
+            </div>
 
-            {/* Create / Edit Dialog */}
-            <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} width={640}>
-                <div className="p-2">
-                    <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1">
-                        {editingClient ? 'Edit Client' : 'Add New Client'}
-                    </h4>
-                    <p className="text-xs text-gray-500 mb-4">
-                        Set client details and specify their preferred invoice currency.
-                    </p>
-
-                    <form onSubmit={handleSave} className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Client Name *
-                                </label>
-                                <Input
-                                    required
-                                    value={formData.name}
-                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                    placeholder="e.g. Sarah Jenkins"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Company Name
-                                </label>
-                                <Input
-                                    value={formData.company_name}
-                                    onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                                    placeholder="e.g. Acme Global Inc."
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Email Address *
-                                </label>
-                                <Input
-                                    type="email"
-                                    required
-                                    value={formData.email}
-                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                    placeholder="client@company.com"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Phone Number
-                                </label>
-                                <Input
-                                    value={formData.phone}
-                                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                    placeholder="+1 555 123 4567"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Default Billing Currency *
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.currency_code}
-                                    onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+            {/* Pica Native Client Modal */}
+            {dialogOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                >
+                    <div className="modal modal--wide" style={{ display: 'block', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}>
+                        <form onSubmit={handleSave}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>{editingClient ? 'Edit Client Record' : 'New Client Record'}</h2>
+                                    <p>Primary contact details, billing currency, and terms.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setDialogOpen(false)}
                                 >
-                                    {currencies.map((curr) => (
-                                        <option key={curr.code} value={curr.code}>
-                                            {curr.symbol} {curr.code} - {curr.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                    <span className="sr-only">Close</span>
+                                </button>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Payment Terms
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.payment_terms}
-                                    onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value })}
+                            <div className="form-grid">
+                                <div className="field">
+                                    <label className="label">Company / Brand Name *</label>
+                                    <input
+                                        className="control"
+                                        required
+                                        value={formData.company_name}
+                                        onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
+                                        placeholder="e.g. Acme Studio LLC"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Contact Person *</label>
+                                    <input
+                                        className="control"
+                                        required
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        placeholder="e.g. Sarah Miller"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Email Address *</label>
+                                    <input
+                                        className="control"
+                                        type="email"
+                                        required
+                                        value={formData.email}
+                                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                        placeholder="client@example.com"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Phone / WhatsApp</label>
+                                    <input
+                                        className="control"
+                                        value={formData.phone}
+                                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                        placeholder="+1 555-0199"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Billing Currency *</label>
+                                    <PicaSelect
+                                        value={formData.currency_code}
+                                        onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+                                        options={(Array.isArray(currencies) ? currencies : []).map((curr) => ({
+                                            value: curr.code,
+                                            label: `${curr.code} (${curr.symbol}) - ${curr.name}`,
+                                        }))}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Payment Terms</label>
+                                    <PicaSelect
+                                        value={formData.payment_terms}
+                                        onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value })}
+                                        options={[
+                                            { value: 'Due on Receipt', label: 'Due on Receipt' },
+                                            { value: 'Net 7', label: 'Net 7 Days' },
+                                            { value: 'Net 15', label: 'Net 15 Days' },
+                                            { value: 'Net 30', label: 'Net 30 Days' },
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Country / Location</label>
+                                    <input
+                                        className="control"
+                                        value={formData.country}
+                                        onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                                        placeholder="e.g. United States or India"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Tax / GST / VAT ID</label>
+                                    <input
+                                        className="control"
+                                        value={formData.tax_id}
+                                        onChange={(e) => setFormData({ ...formData, tax_id: e.target.value })}
+                                        placeholder="Optional tax number"
+                                    />
+                                </div>
+
+                                <div className="field full">
+                                    <label className="label">Notes / Project Retainer Terms</label>
+                                    <textarea
+                                        className="control"
+                                        rows="3"
+                                        value={formData.notes}
+                                        onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                                        placeholder="Client preferences, payment preferences, or special rates…"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-actions">
+                                <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() => setDialogOpen(false)}
                                 >
-                                    <option value="Due on Receipt">Due on Receipt</option>
-                                    <option value="Net 15">Net 15 (15 Days)</option>
-                                    <option value="Net 30">Net 30 (30 Days)</option>
-                                    <option value="Net 60">Net 60 (60 Days)</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Status
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn btn--primary"
+                                    disabled={submitting}
                                 >
-                                    <option value="active">Active Client</option>
-                                    <option value="lead">Prospective Lead</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                    {submitting ? 'Saving…' : editingClient ? 'Update Client' : 'Create Client'}
+                                </button>
                             </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Tax / VAT ID
-                                </label>
-                                <Input
-                                    value={formData.tax_id}
-                                    onChange={(e) => setFormData({ ...formData, tax_id: e.target.value })}
-                                    placeholder="e.g. EU12345678 or GST"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    City
-                                </label>
-                                <Input
-                                    value={formData.city}
-                                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                                    placeholder="City"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Country
-                                </label>
-                                <Input
-                                    value={formData.country}
-                                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                                    placeholder="Country"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Address
-                            </label>
-                            <Input
-                                value={formData.address}
-                                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                                placeholder="Street address..."
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Notes & Requirements
-                            </label>
-                            <textarea
-                                rows={2}
-                                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                value={formData.notes}
-                                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                                placeholder="Specific invoicing instructions, communication channels, etc."
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
-                            <Button type="button" variant="default" onClick={() => setDialogOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" variant="solid">
-                                {editingClient ? 'Update Client' : 'Create Client'}
-                            </Button>
-                        </div>
-                    </form>
+                        </form>
+                    </div>
                 </div>
-            </Dialog>
+            )}
         </div>
     )
 }

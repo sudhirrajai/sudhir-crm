@@ -15,6 +15,7 @@ class Invoice extends Model
         'invoice_number',
         'client_id',
         'project_id',
+        'category',
         'currency_code',
         'currency_symbol',
         'issue_date',

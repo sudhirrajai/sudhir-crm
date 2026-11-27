@@ -33,7 +33,30 @@ Route::get('/assets/{file}', function ($file) {
         ]);
     }
     abort(404, 'Asset not found');
-});
+})->where('file', '.*');
+
+// Explicit handler for Pica static template assets
+Route::get('/pica/{file}', function ($file) {
+    $path = public_path('pica/' . $file);
+    if (!file_exists($path)) {
+        $path = base_path('frontend/public/pica/' . $file);
+    }
+    if (file_exists($path)) {
+        $mime = 'application/octet-stream';
+        if (str_ends_with($file, '.js')) {
+            $mime = 'application/javascript';
+        } elseif (str_ends_with($file, '.css')) {
+            $mime = 'text/css';
+        } elseif (str_ends_with($file, '.svg')) {
+            $mime = 'image/svg+xml';
+        }
+        return response()->file($path, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
+    }
+    abort(404, 'Pica asset not found');
+})->where('file', '.*');
 
 // React Single Page Application (SPA) fallback
 Route::get('/{any?}', function () {

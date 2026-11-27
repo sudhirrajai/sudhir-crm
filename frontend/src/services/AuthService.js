@@ -39,3 +39,11 @@ export async function apiResetPassword(data) {
         data,
     })
 }
+
+export async function apiChangePassword(data) {
+    return ApiService.fetchDataWithAxios({
+        url: endpointConfig.changePassword,
+        method: 'post',
+        data,
+    })
+}

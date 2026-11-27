@@ -4,9 +4,8 @@ import Card from '@/components/ui/Card'
 import Calendar from '@/components/ui/Calendar'
 import ScrollBar from '@/components/ui/ScrollBar'
 import CreateEventDialog, { eventTypes } from './CreateEventDialog'
-import { eventGenerator, isToday } from '../utils'
+import { isToday } from '../utils'
 import classNames from '@/utils/classNames'
-
 import dayjs from 'dayjs'
 
 const ScheduledEvent = (props) => {
@@ -47,9 +46,8 @@ const UpcomingSchedule = () => {
         const date = selectedDate
         const previousCreatedEvent =
             createdEventCache[dayjs(date).toISOString()] || []
-        const eventList = [...eventGenerator(date), ...previousCreatedEvent]
 
-        return eventList.sort((a, b) => {
+        return [...previousCreatedEvent].sort((a, b) => {
             if (!a.time && !b.time) {
                 return 0
             }
@@ -74,13 +72,14 @@ const UpcomingSchedule = () => {
                 .toDate(),
         }
         setCreatedEventCache((prevRecord) => {
-            if (prevRecord[dayjs(selectedDate).toISOString()]) {
-                prevRecord[dayjs(selectedDate).toISOString()].push(payload)
+            const next = { ...prevRecord }
+            const key = dayjs(selectedDate).toISOString()
+            if (next[key]) {
+                next[key] = [...next[key], payload]
             } else {
-                prevRecord[dayjs(selectedDate).toISOString()] = [payload]
+                next[key] = [payload]
             }
-
-            return structuredClone(prevRecord)
+            return next
         })
     }
 
@@ -98,7 +97,7 @@ const UpcomingSchedule = () => {
                 <div className="w-full">
                     <div className="my-6">
                         <h5>
-                            Scehdule{' '}
+                            Schedule{' '}
                             {isToday(selectedDate)
                                 ? 'today'
                                 : dayjs(selectedDate).format('DD MMM')}
@@ -106,11 +105,17 @@ const UpcomingSchedule = () => {
                     </div>
                     <div className="w-full">
                         <ScrollBar className="overflow-y-auto h-[280px] xl:max-w-[280px]">
-                            <div className="flex flex-col gap-4">
-                                {eventList.map((event) => (
-                                    <ScheduledEvent key={event.id} {...event} />
-                                ))}
-                            </div>
+                            {eventList.length === 0 ? (
+                                <div className="py-12 text-center text-xs text-gray-400">
+                                    No events scheduled for this day. Click &quot;Add event&quot; below to schedule one.
+                                </div>
+                            ) : (
+                                <div className="flex flex-col gap-4">
+                                    {eventList.map((event) => (
+                                        <ScheduledEvent key={event.id} {...event} />
+                                    ))}
+                                </div>
+                            )}
                         </ScrollBar>
                     </div>
                 </div>

@@ -6,6 +6,7 @@ const endpointConfig = {
     signUp: '/sign-up',
     forgotPassword: '/forgot-password',
     resetPassword: '/reset-password',
+    changePassword: '/change-password',
 }
 
 export default endpointConfig

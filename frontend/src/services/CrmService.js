@@ -8,9 +8,43 @@ export async function apiGetDashboard() {
 }
 
 export async function apiGetCurrencies() {
-    return ApiService.fetchDataWithAxios({
+    const res = await ApiService.fetchDataWithAxios({
         url: '/currencies',
         method: 'get',
+    })
+    const list = Array.isArray(res) ? res : (res?.currencies || [])
+    list.currencies = list
+    list.base_currency = res?.base_currency || list.find((c) => c.is_default) || list[0]
+    return list
+}
+
+export async function apiCreateCurrency(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/currencies',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateCurrency(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/currencies/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteCurrency(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/currencies/${id}`,
+        method: 'delete',
+    })
+}
+
+export async function apiSetDefaultCurrency(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/currencies/${id}/set-default`,
+        method: 'post',
     })
 }
 
@@ -162,5 +196,240 @@ export async function apiMarkInvoicePaid(id) {
     return ApiService.fetchDataWithAxios({
         url: `/invoices/${id}/mark-paid`,
         method: 'post',
+    })
+}
+
+// VPS & Hosting Subscriptions Tracker
+export async function apiGetHostingSubscriptions(params) {
+    return ApiService.fetchDataWithAxios({
+        url: '/hosting-subscriptions',
+        method: 'get',
+        params,
+    })
+}
+
+export async function apiCreateHostingSubscription(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/hosting-subscriptions',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateHostingSubscription(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/hosting-subscriptions/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteHostingSubscription(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/hosting-subscriptions/${id}`,
+        method: 'delete',
+    })
+}
+
+export async function apiGenerateHostingInvoice(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/hosting-subscriptions/${id}/generate-invoice`,
+        method: 'post',
+    })
+}
+
+export async function apiRenewHostingSubscription(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/hosting-subscriptions/${id}/renew`,
+        method: 'post',
+    })
+}
+
+// Server & VPS Infrastructure Nodes
+export async function apiGetServers() {
+    return ApiService.fetchDataWithAxios({
+        url: '/servers',
+        method: 'get',
+    })
+}
+
+export async function apiCreateServer(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/servers',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateServer(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/servers/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteServer(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/servers/${id}`,
+        method: 'delete',
+    })
+}
+
+// Document & Proposal Creator (BRD, Proposals, SOW, Timelines)
+export async function apiGetDocumentTypes() {
+    return ApiService.fetchDataWithAxios({
+        url: '/documents/types',
+        method: 'get',
+    })
+}
+
+export async function apiCreateDocumentType(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/documents/types',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiGetDocuments(params) {
+    return ApiService.fetchDataWithAxios({
+        url: '/documents',
+        method: 'get',
+        params,
+    })
+}
+
+export async function apiGetDocument(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/documents/${id}`,
+        method: 'get',
+    })
+}
+
+export async function apiCreateDocument(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/documents',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateDocument(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/documents/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteDocument(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/documents/${id}`,
+        method: 'delete',
+    })
+}
+
+export async function apiGetDocumentTemplates() {
+    return ApiService.fetchDataWithAxios({
+        url: '/documents/templates',
+        method: 'get',
+    })
+}
+
+export async function apiUploadDocumentImage(formData) {
+    return ApiService.fetchDataWithAxios({
+        url: '/documents/upload-image',
+        method: 'post',
+        data: formData,
+        headers: { 'Content-Type': 'multipart/form-data' },
+    })
+}
+
+// File & Folder Manager (Project & Client Assets)
+export async function apiGetFiles(params) {
+    return ApiService.fetchDataWithAxios({
+        url: '/files',
+        method: 'get',
+        params,
+    })
+}
+
+export async function apiCreateFolder(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/files/folders',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateFolder(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/files/folders/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteFolder(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/files/folders/${id}`,
+        method: 'delete',
+    })
+}
+
+export async function apiUploadFile(formData) {
+    return ApiService.fetchDataWithAxios({
+        url: '/files/upload',
+        method: 'post',
+        data: formData,
+        headers: { 'Content-Type': 'multipart/form-data' },
+    })
+}
+
+export async function apiUpdateFile(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/files/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteFile(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/files/${id}`,
+        method: 'delete',
+    })
+}
+
+// AI Agent & Studio Settings APIs
+export async function apiGetAiSettings() {
+    return ApiService.fetchDataWithAxios({
+        url: '/settings/ai',
+        method: 'get',
+    })
+}
+
+export async function apiUpdateAiSettings(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/settings/ai',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiTestAiConnection(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/ai/test-connection',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiGenerateAiDocument(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/ai/generate-document',
+        method: 'post',
+        data,
     })
 }

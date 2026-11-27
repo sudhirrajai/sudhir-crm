@@ -1,87 +1,172 @@
-import Logo from '@/components/template/Logo'
-import Alert from '@/components/ui/Alert'
-import SignInForm from './components/SignInForm'
-import OauthSignIn from './components/OauthSignIn'
-import ActionLink from '@/components/shared/ActionLink'
-import useTimeOutMessage from '@/utils/hooks/useTimeOutMessage'
-import { useThemeStore } from '@/store/themeStore'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import useAuth from '@/auth/useAuth'
+import PicaSprite from '@/components/pica/PicaSprite'
 
-export const SignInBase = ({
-    signUpUrl = '/sign-up',
-    forgetPasswordUrl = '/forgot-password',
-    disableSubmit,
-}) => {
-    const [message, setMessage] = useTimeOutMessage()
+const SignIn = () => {
+    const { signIn } = useAuth()
+    const [email, setEmail] = useState('admin@crm.local')
+    const [password, setPassword] = useState('password')
+    const [showPassword, setShowPassword] = useState(false)
+    const [keepSignedIn, setKeepSignedIn] = useState(true)
+    const [loading, setLoading] = useState(false)
+    const [errorMessage, setErrorMessage] = useState('')
 
-    const mode = useThemeStore((state) => state.mode)
+    const handleSubmit = async (e) => {
+        e.preventDefault()
+        setLoading(true)
+        setErrorMessage('')
+        try {
+            const result = await signIn({ email, password, remember: keepSignedIn })
+            if (result?.status === 'failed') {
+                setErrorMessage(result.message || 'Invalid email or password.')
+            }
+        } catch (err) {
+            setErrorMessage(err?.response?.data?.message || err?.message || 'Sign in failed')
+        } finally {
+            setLoading(false)
+        }
+    }
 
     return (
         <>
-            <div className="mb-8">
-                <Logo
-                    type="streamline"
-                    mode={mode}
-                    imgClass="mx-auto"
-                    logoWidth={60}
-                />
-            </div>
-            <div className="mb-10">
-                <h2 className="mb-2">Welcome back!</h2>
-                <p className="font-semibold heading-text">
-                    Please enter your credentials to sign in!
-                </p>
-            </div>
-            {message && (
-                <Alert showIcon className="mb-4" type="danger">
-                    <span className="break-all">{message}</span>
-                </Alert>
-            )}
-            <SignInForm
-                disableSubmit={disableSubmit}
-                setMessage={setMessage}
-                passwordHint={
-                    <div className="mb-7 mt-2">
-                        <ActionLink
-                            to={forgetPasswordUrl}
-                            className="font-semibold heading-text mt-2 underline"
-                            themeColor={false}
+            <PicaSprite />
+            <a className="skip" href="#main">Skip to content</a>
+            <main className="auth" id="main">
+                <div className="auth-form">
+                    <Link to="/sign-in" className="brand">
+                        <span className="brand-mark" aria-hidden="true" />
+                        <span>Pica Studio</span>
+                    </Link>
+                    <div className="auth-body">
+                        <div>
+                            <h1>Welcome back</h1>
+                            <p className="lede">Sign in to your Freelancer CRM workspace.</p>
+                        </div>
+
+                        {errorMessage && (
+                            <div
+                                style={{
+                                    color: '#d92d20',
+                                    backgroundColor: '#fef3f2',
+                                    border: '1px solid #fee4e2',
+                                    padding: '0.75rem 1rem',
+                                    borderRadius: 'var(--r-md, 8px)',
+                                    fontSize: 'var(--t-sm, 0.875rem)',
+                                }}
+                            >
+                                <span>{errorMessage}</span>
+                            </div>
+                        )}
+
+                        <form className="stack gap-4" onSubmit={handleSubmit}>
+                            <div className="field">
+                                <label className="label" htmlFor="email">Email</label>
+                                <input
+                                    className="control"
+                                    id="email"
+                                    type="email"
+                                    autoComplete="email"
+                                    required
+                                    placeholder="name@company.example"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                />
+                            </div>
+                            <div className="field">
+                                <div className="row between">
+                                    <label className="label" htmlFor="password">Password</label>
+                                    <Link to="/forgot-password" className="t-sm t-2">Forgot password?</Link>
+                                </div>
+                                <div className="input-group">
+                                    <svg className="icon" aria-hidden="true"><use href="#i-lock" /></svg>
+                                    <input
+                                        className="control"
+                                        id="password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        autoComplete="current-password"
+                                        required
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                    />
+                                    <button
+                                        type="button"
+                                        className="icon-btn icon-btn--sm"
+                                        aria-controls="password"
+                                        aria-pressed={showPassword}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        onClick={() => setShowPassword(!showPassword)}
+                                    >
+                                        <svg className="icon" aria-hidden="true">
+                                            <use href={showPassword ? '#i-eye-off' : '#i-eye'} />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <label className="choice">
+                                <input
+                                    type="checkbox"
+                                    className="check"
+                                    checked={keepSignedIn}
+                                    onChange={(e) => setKeepSignedIn(e.target.checked)}
+                                />
+                                Keep me signed in for 30 days
+                            </label>
+                            <button
+                                type="submit"
+                                className="btn btn--primary btn--block"
+                                disabled={loading}
+                            >
+                                {loading ? 'Signing in…' : 'Sign in'}
+                            </button>
+                        </form>
+
+                        <div
+                            style={{
+                                fontSize: '0.82rem',
+                                padding: '0.75rem',
+                                borderRadius: 'var(--r-md, 8px)',
+                                background: 'var(--surface-2, #f5f5f3)',
+                                border: '1px solid var(--border)',
+                            }}
                         >
-                            Forgot password
-                        </ActionLink>
+                            <span className="t-2">Default demo login: </span>
+                            <b className="mono">admin@crm.local</b> / <b className="mono">password</b>
+                        </div>
                     </div>
-                }
-            />
-            <div className="mt-8">
-                <div className="flex items-center gap-2 mb-6">
-                    <div className="border-t border-gray-200 dark:border-gray-800 flex-1 mt-[1px]" />
-                    <p className="font-semibold heading-text">
-                        or countinue with
+                    <p className="auth-foot">
+                        © <span>{new Date().getFullYear()}</span> Freelancer CRM Studio · <Link to="/forgot-password">Forgot password?</Link>
                     </p>
-                    <div className="border-t border-gray-200 dark:border-gray-800 flex-1 mt-[1px]" />
                 </div>
-                <OauthSignIn
-                    disableSubmit={disableSubmit}
-                    setMessage={setMessage}
-                />
-            </div>
-            <div>
-                <div className="mt-6 text-center">
-                    <span>{`Don't have an account yet?`} </span>
-                    <ActionLink
-                        to={signUpUrl}
-                        className="heading-text font-bold"
-                        themeColor={false}
-                    >
-                        Sign up
-                    </ActionLink>
-                </div>
-            </div>
+                <aside className="auth-art" aria-label="About Pica">
+                    <span className="brand brand--doc">
+                        <span className="brand-mark" aria-hidden="true" />
+                        <span>Pica Studio</span>
+                    </span>
+                    <h2>Every metric your team needs, in one quiet workspace.</h2>
+                    <div className="auth-tiles" aria-hidden="true">
+                        <div className="auth-tile">
+                            <small>Revenue this month</small>
+                            <b>$128,450</b>
+                        </div>
+                        <div className="auth-tile">
+                            <small>Tasks closed</small>
+                            <b>342</b>
+                        </div>
+                        <div className="auth-tile">
+                            <small>Active clients</small>
+                            <b>24</b>
+                        </div>
+                        <div className="auth-tile">
+                            <small>Hourly Uptime</small>
+                            <b>99.9%</b>
+                        </div>
+                    </div>
+                </aside>
+            </main>
         </>
     )
 }
 
-const SignIn = () => {
-    return <SignInBase />
-}
-
+export const SignInBase = SignIn
 export default SignIn

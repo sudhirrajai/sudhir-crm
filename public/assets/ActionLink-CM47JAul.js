@@ -1,0 +1,1 @@
+import{j as t,ay as l}from"./index-CPtDYPI2.js";import{c as p}from"./FormContainer-yQiM-dBU.js";const h=a=>{const{children:s,className:m,themeColor:n=!0,to:e,reloadDocument:c,href:i="",...r}=a,o={className:p(n&&"text-primary","hover:underline",m)};return e?t.jsx(l,{to:e,reloadDocument:c,...o,...r,children:s}):t.jsx("a",{href:i,...o,...r,children:s})};export{h as A};

@@ -8,9 +8,9 @@ const authRoute = [
         authority: [],
     },
     {
-        key: 'signUp',
-        path: `/sign-up`,
-        component: lazy(() => import('@/views/auth/SignUp')),
+        key: 'login',
+        path: `/login`,
+        component: lazy(() => import('@/views/auth/SignIn')),
         authority: [],
     },
     {
@@ -23,6 +23,12 @@ const authRoute = [
         key: 'resetPassword',
         path: `/reset-password`,
         component: lazy(() => import('@/views/auth/ResetPassword')),
+        authority: [],
+    },
+    {
+        key: 'signUp',
+        path: `/sign-up`,
+        component: lazy(() => import('@/views/auth/SignIn')),
         authority: [],
     },
 ]

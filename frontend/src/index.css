@@ -1,1 +1,283 @@
 @import './assets/styles/app.css';
+
+/* ==========================================================================
+   PICA TYPOGRAPHY & THEME INTEGRITY (Light & Dark Mode)
+   Ensures headings and text always track Pica CSS variables accurately.
+   ========================================================================== */
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.page-head h1,
+.card-title,
+.heading-text {
+    color: var(--text) !important;
+}
+
+.page-head h1 {
+    font-family: var(--font-display, "ABeeZee", sans-serif);
+    font-size: var(--t-h1, 1.75rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
+.page-head .lede {
+    color: var(--text-2) !important;
+}
+
+/* Dark mode explicit overrides for crisp visibility */
+[data-theme="dark"],
+html.dark {
+    color-scheme: dark;
+}
+
+[data-theme="dark"] h1,
+[data-theme="dark"] h2,
+[data-theme="dark"] h3,
+[data-theme="dark"] h4,
+[data-theme="dark"] h5,
+[data-theme="dark"] h6,
+[data-theme="dark"] .h1,
+[data-theme="dark"] .h2,
+[data-theme="dark"] .h3,
+[data-theme="dark"] .h4,
+[data-theme="dark"] .page-head h1,
+[data-theme="dark"] .card-title,
+[data-theme="dark"] .heading-text,
+[data-theme="dark"] .who strong,
+[data-theme="dark"] .brand,
+[data-theme="dark"] .brand span,
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6,
+html.dark .page-head h1,
+html.dark .card-title,
+html.dark .heading-text {
+    color: #f4f4f1 !important;
+}
+
+[data-theme="dark"] .page-head .lede,
+[data-theme="dark"] .card-sub,
+[data-theme="dark"] .meta,
+[data-theme="dark"] .t-2,
+html.dark .page-head .lede,
+html.dark .card-sub,
+html.dark .meta,
+html.dark .t-2 {
+    color: #b8b8b3 !important;
+}
+
+[data-theme="dark"] .t-3,
+html.dark .t-3 {
+    color: #8f8f8a !important;
+}
+
+[data-theme="dark"] .table th,
+html.dark .table th {
+    color: #8f8f8a !important;
+}
+
+[data-theme="dark"] .table td,
+html.dark .table td {
+    color: #f4f4f1 !important;
+}
+
+[data-theme="dark"] .card,
+html.dark .card {
+    background-color: var(--surface, #161615);
+    color: var(--text, #f4f4f1);
+}
+
+[data-theme="dark"] .page,
+html.dark .page {
+    background-color: var(--bg, #0b0b0b);
+    color: var(--text, #f4f4f1);
+}
+
+/* ==========================================================================
+   WORD DOCUMENT & BRD PROSE STYLES (Light & Dark Theme)
+   ========================================================================== */
+
+.word-editor-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.doc-tool-btn {
+    color: var(--text) !important;
+}
+
+.doc-tool-btn svg {
+    color: currentColor !important;
+    fill: currentColor !important;
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.doc-tool-btn:hover:not(:disabled) {
+    background-color: var(--surface-3) !important;
+}
+
+.doc-tool-btn[data-active="true"],
+.doc-tool-btn.is-active {
+    background-color: var(--yellow) !important;
+    color: #0b0b0b !important;
+    border-color: var(--yellow) !important;
+}
+
+.doc-tool-btn[data-active="true"] svg,
+.doc-tool-btn.is-active svg {
+    color: #0b0b0b !important;
+    fill: #0b0b0b !important;
+}
+
+.doc-upload-btn {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--surface-3) !important;
+}
+
+.doc-upload-btn:hover:not(:disabled) {
+    background-color: var(--surface-2) !important;
+}
+
+.doc-upload-btn svg {
+    color: currentColor !important;
+    fill: currentColor !important;
+}
+
+/* Document Sheet & Canvas */
+.word-doc-sheet {
+    box-sizing: border-box;
+}
+
+.document-prose {
+    font-family: var(--font-ui, "Instrument Sans", sans-serif);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    color: var(--text);
+    min-height: 480px;
+    width: 100%;
+    outline: none;
+}
+
+.document-prose h1 {
+    font-family: var(--font-display, "ABeeZee", sans-serif);
+    font-size: 1.65rem;
+    font-weight: 700;
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    color: var(--text) !important;
+}
+
+.document-prose h2 {
+    font-family: var(--font-display, "ABeeZee", sans-serif);
+    font-size: 1.35rem;
+    font-weight: 600;
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+    color: var(--text) !important;
+}
+
+.document-prose h3 {
+    font-family: var(--font-display, "ABeeZee", sans-serif);
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--text) !important;
+}
+
+.document-prose p {
+    margin-bottom: 0.85rem;
+    color: var(--text);
+}
+
+.document-prose ul {
+    list-style-type: disc !important;
+    padding-left: 1.5rem !important;
+    margin-bottom: 0.85rem;
+}
+
+.document-prose ol {
+    list-style-type: decimal !important;
+    padding-left: 1.5rem !important;
+    margin-bottom: 0.85rem;
+}
+
+.document-prose li {
+    margin-bottom: 0.35rem;
+    color: var(--text);
+}
+
+.document-prose blockquote {
+    border-left: 3px solid var(--yellow, #f2ff3a);
+    padding-left: 1rem;
+    margin: 1rem 0;
+    font-style: italic;
+    color: var(--text-2);
+}
+
+.document-prose hr {
+    border: none;
+    border-top: 1px solid var(--surface-3);
+    margin: 1.5rem 0;
+}
+
+.document-prose table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 1.25rem 0 1.5rem 0 !important;
+    table-layout: auto !important;
+    overflow: visible !important;
+}
+
+.document-prose th,
+.document-prose td {
+    border: 1px solid var(--surface-3) !important;
+    padding: 0.65rem 0.85rem !important;
+    text-align: left !important;
+    vertical-align: top !important;
+    font-size: 0.88rem !important;
+    word-break: break-word !important;
+}
+
+.document-prose th {
+    background-color: var(--surface-2) !important;
+    font-weight: 600 !important;
+    color: var(--text) !important;
+}
+
+.document-prose td {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.document-prose img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--r-sm, 10px);
+    margin: 1rem 0;
+    border: 1px solid var(--surface-3);
+}
+
+.document-prose a.doc-link {
+    color: var(--blue, #1f7bff);
+    text-decoration: underline;
+    font-weight: 500;
+}
+
+/* File Manager Table Directory & Folder Rows */
+.folder-table-row {
+    transition: background-color 0.15s ease;
+}
+
+.folder-table-row:hover td {
+    background-color: var(--surface-2) !important;
+}
+
+.folder-table-row:active td {
+    background-color: var(--surface-3) !important;
+}

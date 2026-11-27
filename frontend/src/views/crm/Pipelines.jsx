@@ -1,26 +1,5 @@
-import { useState, useEffect } from 'react'
-import {
-    Card,
-    Button,
-    Input,
-    Badge,
-    Tag,
-    Dialog,
-    Spinner,
-    toast,
-    Notification,
-} from '@/components/ui'
-import {
-    PiKanbanDuotone,
-    PiPlusBold,
-    PiCurrencyCircleDollarDuotone,
-    PiCaretRightBold,
-    PiCaretLeftBold,
-    PiPencilSimpleBold,
-    PiTrashBold,
-    PiClockBold,
-    PiBuildingsBold,
-} from 'react-icons/pi'
+import { useState, useEffect, useMemo } from 'react'
+import PicaSelect from '@/components/ui/PicaSelect'
 import {
     apiGetDeals,
     apiGetClients,
@@ -31,12 +10,12 @@ import {
 } from '@/services/CrmService'
 
 const STAGES = [
-    { key: 'lead', title: 'Lead', color: 'border-t-blue-500', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' },
-    { key: 'qualified', title: 'Qualified', color: 'border-t-purple-500', badge: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400' },
-    { key: 'proposal_sent', title: 'Proposal Sent', color: 'border-t-amber-500', badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400' },
-    { key: 'negotiation', title: 'Negotiation', color: 'border-t-indigo-500', badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400' },
-    { key: 'won', title: 'Won / Signed', color: 'border-t-emerald-500', badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' },
-    { key: 'lost', title: 'Lost', color: 'border-t-rose-500', badge: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400' },
+    { key: 'lead', title: 'Lead', markClass: 'c-yellow', badgeClass: 'badge--yellow' },
+    { key: 'qualified', title: 'Qualified', markClass: 'c-blue', badgeClass: 'badge--blue' },
+    { key: 'proposal_sent', title: 'Proposal Sent', markClass: 'c-pink', badgeClass: 'badge--pink' },
+    { key: 'negotiation', title: 'Negotiation', markClass: 'c-ink', badgeClass: 'badge--ink' },
+    { key: 'won', title: 'Won / Signed', markClass: 'c-yellow', badgeClass: 'badge--yellow' },
+    { key: 'lost', title: 'Lost', markClass: 'c-soft', badgeClass: '' },
 ]
 
 const Pipelines = () => {
@@ -45,21 +24,26 @@ const Pipelines = () => {
     const [currencies, setCurrencies] = useState([])
     const [loading, setLoading] = useState(true)
 
-    // Modal state
+    // Filters
+    const [searchTerm, setSearchTerm] = useState('')
+    const [selectedCurrency, setSelectedCurrency] = useState('ALL')
+
+    // Modal state for Add/Edit
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingDeal, setEditingDeal] = useState(null)
+    const [submitting, setSubmitting] = useState(false)
     const [formData, setFormData] = useState({
-        client_id: '',
         title: '',
+        client_id: '',
         value: '',
         currency_code: 'USD',
         stage: 'lead',
-        probability: 30,
-        expected_close_date: '',
+        probability: 50,
+        expected_close_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
         notes: '',
     })
 
-    const fetchAllData = async () => {
+    const fetchAll = async () => {
         try {
             setLoading(true)
             const [dealsResp, clientsResp, currResp] = await Promise.all([
@@ -67,402 +51,467 @@ const Pipelines = () => {
                 apiGetClients(),
                 apiGetCurrencies(),
             ])
-            setDeals(dealsResp)
-            setClients(clientsResp)
-            setCurrencies(currResp)
+            setDeals(Array.isArray(dealsResp) ? dealsResp : (dealsResp?.deals || dealsResp?.data || []))
+            setClients(Array.isArray(clientsResp) ? clientsResp : (clientsResp?.clients || clientsResp?.data || []))
+            setCurrencies(Array.isArray(currResp) ? currResp : (currResp?.currencies || []))
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    Failed to fetch pipeline deals
-                </Notification>,
-            )
+            console.error('Failed to load deals', err)
         } finally {
             setLoading(false)
         }
     }
 
     useEffect(() => {
-        fetchAllData()
+        fetchAll()
     }, [])
 
     const handleClientChange = (clientId) => {
         const client = clients.find((c) => String(c.id) === String(clientId))
-        setFormData({
-            ...formData,
+        setFormData((prev) => ({
+            ...prev,
             client_id: clientId,
-            currency_code: client?.currency_code || formData.currency_code,
-        })
+            currency_code: client?.currency_code || prev.currency_code,
+        }))
     }
 
-    const handleOpenCreate = () => {
+    const handleOpenAddCard = (stageKey = 'lead') => {
         setEditingDeal(null)
+        const defaultClient = clients[0]
         setFormData({
-            client_id: clients[0]?.id || '',
             title: '',
+            client_id: defaultClient?.id || '',
             value: '',
-            currency_code: clients[0]?.currency_code || 'USD',
-            stage: 'lead',
-            probability: 30,
+            currency_code: defaultClient?.currency_code || 'USD',
+            stage: stageKey,
+            probability: stageKey === 'won' ? 100 : stageKey === 'proposal_sent' ? 60 : 30,
             expected_close_date: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
             notes: '',
         })
         setDialogOpen(true)
     }
 
-    const handleOpenEdit = (deal) => {
+    const handleEdit = (deal) => {
         setEditingDeal(deal)
         setFormData({
+            title: deal.title,
             client_id: deal.client_id || '',
-            title: deal.title || '',
-            value: deal.value || '',
+            value: deal.value,
             currency_code: deal.currency_code || 'USD',
             stage: deal.stage || 'lead',
-            probability: deal.probability || 30,
+            probability: deal.probability || 50,
             expected_close_date: deal.expected_close_date ? deal.expected_close_date.split('T')[0] : '',
             notes: deal.notes || '',
         })
         setDialogOpen(true)
     }
 
-    const handleSave = async (e) => {
+    const handleSaveDeal = async (e) => {
         e.preventDefault()
         try {
+            setSubmitting(true)
             if (editingDeal) {
                 await apiUpdateDeal(editingDeal.id, formData)
-                toast.push(
-                    <Notification type="success" title="Success">
-                        Deal updated successfully!
-                    </Notification>,
-                )
             } else {
                 await apiCreateDeal(formData)
-                toast.push(
-                    <Notification type="success" title="Success">
-                        Deal created successfully!
-                    </Notification>,
-                )
             }
             setDialogOpen(false)
-            fetchAllData()
+            fetchAll()
         } catch (err) {
-            console.error(err)
-            toast.push(
-                <Notification type="danger" title="Error">
-                    {err?.response?.data?.message || 'Failed to save deal'}
-                </Notification>,
-            )
-        }
-    }
-
-    const handleStageMove = async (deal, newStage) => {
-        try {
-            await apiUpdateDeal(deal.id, { stage: newStage })
-            fetchAllData()
-        } catch (err) {
-            console.error(err)
+            alert(err.response?.data?.message || err.message || 'Failed to save deal')
+        } finally {
+            setSubmitting(false)
         }
     }
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this deal?')) return
+        if (!window.confirm('Delete this deal opportunity?')) return
         try {
             await apiDeleteDeal(id)
-            toast.push(
-                <Notification type="success" title="Deleted">
-                    Deal deleted successfully
-                </Notification>,
-            )
-            fetchAllData()
+            fetchAll()
         } catch (err) {
             console.error(err)
         }
     }
 
+    // Drag and drop handlers
+    const handleDragStart = (e, dealId) => {
+        e.dataTransfer.setData('text/plain', String(dealId))
+    }
+
+    const handleDragOver = (e) => {
+        e.preventDefault()
+        e.currentTarget.classList.add('is-over')
+    }
+
+    const handleDragLeave = (e) => {
+        e.currentTarget.classList.remove('is-over')
+    }
+
+    const handleDrop = async (e, targetStage) => {
+        e.preventDefault()
+        e.currentTarget.classList.remove('is-over')
+        const dealId = e.dataTransfer.getData('text/plain')
+        if (!dealId) return
+
+        const deal = deals.find((d) => String(d.id) === String(dealId))
+        if (!deal || deal.stage === targetStage) return
+
+        let newProb = deal.probability
+        if (targetStage === 'won') newProb = 100
+        else if (targetStage === 'lost') newProb = 0
+        else if (targetStage === 'negotiation') newProb = 80
+        else if (targetStage === 'proposal_sent') newProb = 60
+        else if (targetStage === 'qualified') newProb = 40
+        else if (targetStage === 'lead') newProb = 20
+
+        setDeals((prev) =>
+            prev.map((d) => (String(d.id) === String(dealId) ? { ...d, stage: targetStage, probability: newProb } : d))
+        )
+
+        try {
+            await apiUpdateDeal(dealId, { stage: targetStage, probability: newProb })
+        } catch (err) {
+            console.error('Failed to update stage', err)
+            fetchAll()
+        }
+    }
+
+    const filteredDeals = useMemo(() => {
+        return (Array.isArray(deals) ? deals : []).filter((d) => {
+            const matchesSearch =
+                !searchTerm ||
+                d.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (d.client?.company_name && d.client.company_name.toLowerCase().includes(searchTerm.toLowerCase()))
+            const matchesCurrency = selectedCurrency === 'ALL' || d.currency_code === selectedCurrency
+            return matchesSearch && matchesCurrency
+        })
+    }, [deals, searchTerm, selectedCurrency])
+
+    const totalActiveVal = useMemo(() => {
+        return filteredDeals
+            .filter((d) => d.stage !== 'lost')
+            .reduce((sum, d) => sum + Number(d.value || 0), 0)
+    }, [filteredDeals])
+
     return (
-        <div className="flex flex-col gap-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            {/* Pica Page Head */}
+            <div className="page-head">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                        <PiKanbanDuotone className="text-primary-600 text-2xl" /> Freelancer Deals Pipeline
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                        Track upcoming client projects, stage negotiations, and win rates across all client currencies.
+                    <h1>Kanban</h1>
+                    <p className="lede">
+                        Drag and drop deals across stages, track probability milestones, and close contracts.
                     </p>
                 </div>
-                <Button variant="solid" onClick={handleOpenCreate} className="flex items-center gap-1.5">
-                    <PiPlusBold /> Add New Deal
-                </Button>
+                <div className="page-actions">
+                    <button
+                        type="button"
+                        className="btn btn--primary"
+                        onClick={() => handleOpenAddCard('lead')}
+                    >
+                        <svg className="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+                        Add card
+                    </button>
+                </div>
             </div>
 
-            {/* Stage Summary Counters */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {STAGES.map((stage) => {
-                    const stageDeals = deals.filter((d) => d.stage === stage.key)
-                    const count = stageDeals.length
-                    return (
-                        <div
-                            key={stage.key}
-                            className={`p-3 rounded-xl border bg-white dark:bg-gray-800 shadow-sm border-t-4 ${stage.color}`}
+            {/* Pica Toolbar */}
+            <div className="toolbar">
+                <label className="search">
+                    <svg className="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                    <span className="sr-only">Search deals</span>
+                    <input
+                        type="search"
+                        placeholder="Search deals…"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </label>
+
+                <div className="chips" role="group" aria-label="Filter by currency">
+                    <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={selectedCurrency === 'ALL'}
+                        onClick={() => setSelectedCurrency('ALL')}
+                    >
+                        All Currencies
+                    </button>
+                    {(Array.isArray(currencies) ? currencies : []).map((curr) => (
+                        <button
+                            key={curr.code}
+                            type="button"
+                            className="chip"
+                            aria-pressed={selectedCurrency === curr.code}
+                            onClick={() => setSelectedCurrency(curr.code)}
                         >
-                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${stage.badge}`}>
-                                {stage.title}
-                            </span>
-                            <div className="text-xl font-bold text-gray-900 dark:text-gray-100 mt-2">
-                                {count} {count === 1 ? 'deal' : 'deals'}
-                            </div>
-                        </div>
-                    )
-                })}
+                            {curr.code}
+                        </button>
+                    ))}
+                </div>
+
+                <span className="toolbar-end t-sm t-3">
+                    <span className="num">{filteredDeals.length}</span> deals · Total <strong className="num">${totalActiveVal.toLocaleString()}</strong>
+                </span>
             </div>
 
-            {/* Kanban Columns */}
-            {loading ? (
-                <div className="flex h-64 items-center justify-center">
-                    <Spinner size={36} />
+            {/* Pica Kanban Board */}
+            {loading && deals.length === 0 ? (
+                <div className="card" style={{ padding: 'var(--s-10)', textAlign: 'center' }}>
+                    <div className="spinner" style={{ margin: '0 auto var(--s-3)' }}></div>
+                    <p className="t-sm t-3">Loading deal pipeline…</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 items-start">
-                    {STAGES.map((stage, stageIndex) => {
-                        const stageDeals = deals.filter((d) => d.stage === stage.key)
+                <div className="board" id="board">
+                    {STAGES.map((stage) => {
+                        const laneDeals = filteredDeals.filter((d) => d.stage === stage.key)
+                        const laneValue = laneDeals.reduce((sum, d) => sum + Number(d.value || 0), 0)
 
                         return (
-                            <div
+                            <section
+                                className="lane"
+                                data-lane={stage.key}
                                 key={stage.key}
-                                className="bg-gray-100/70 dark:bg-gray-800/50 rounded-xl p-3 flex flex-col gap-3 min-h-[420px]"
+                                onDragOver={handleDragOver}
+                                onDragLeave={handleDragLeave}
+                                onDrop={(e) => handleDrop(e, stage.key)}
                             >
-                                <div className="flex items-center justify-between pb-2 border-b border-gray-200 dark:border-gray-700">
-                                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                                        {stage.title}
-                                    </h4>
-                                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 shadow-sm">
-                                        {stageDeals.length}
-                                    </span>
-                                </div>
+                                <h2 className="lane-head">
+                                    <span className={`mark ${stage.markClass}`}></span>
+                                    {stage.title}
+                                    <span className="nav-count">{laneDeals.length}</span>
+                                    <button
+                                        type="button"
+                                        className="icon-btn icon-btn--sm"
+                                        style={{ marginLeft: 'auto' }}
+                                        title={`Add card to ${stage.title}`}
+                                        onClick={() => handleOpenAddCard(stage.key)}
+                                    >
+                                        <svg className="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+                                    </button>
+                                </h2>
 
-                                <div className="flex flex-col gap-3">
-                                    {stageDeals.map((deal) => (
-                                        <Card
-                                            key={deal.id}
-                                            className="p-3.5 border border-gray-200/80 dark:border-gray-700 shadow-sm bg-white dark:bg-gray-800 hover:shadow-md transition-shadow"
-                                        >
-                                            <div className="flex items-start justify-between gap-2 mb-1.5">
-                                                <h5 className="font-semibold text-sm text-gray-900 dark:text-gray-100 leading-snug">
-                                                    {deal.title}
-                                                </h5>
-                                            </div>
+                                {laneDeals.length === 0 ? (
+                                    <div
+                                        style={{
+                                            border: '2px dashed var(--surface-3)',
+                                            borderRadius: 'var(--r-md)',
+                                            padding: 'var(--s-6) var(--s-2)',
+                                            textAlign: 'center',
+                                            color: 'var(--text-3)',
+                                            fontSize: 'var(--t-xs)',
+                                        }}
+                                    >
+                                        No deals in {stage.title}
+                                    </div>
+                                ) : (
+                                    laneDeals.map((deal) => {
+                                        const initials = (deal.client?.company_name || deal.client?.name || deal.title)
+                                            .substring(0, 2)
+                                            .toUpperCase()
 
-                                            <div className="flex items-center gap-1 text-xs text-gray-500 mb-2">
-                                                <PiBuildingsBold className="text-gray-400" />
-                                                <span className="truncate">{deal.client?.company_name || deal.client?.name || 'Unassigned'}</span>
-                                            </div>
-
-                                            <div className="flex items-center justify-between py-1.5 px-2 rounded-md bg-gray-50 dark:bg-gray-750 mb-2">
-                                                <span className="text-xs text-gray-500">Value:</span>
-                                                <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                                                    {deal.currency_code} {Number(deal.value).toLocaleString()}
-                                                </span>
-                                            </div>
-
-                                            {deal.expected_close_date && (
-                                                <div className="flex items-center gap-1 text-[11px] text-gray-400 mb-2">
-                                                    <PiClockBold />
-                                                    <span>Close: {new Date(deal.expected_close_date).toLocaleDateString()}</span>
-                                                </div>
-                                            )}
-
-                                            <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-700">
-                                                <div className="flex items-center gap-1">
-                                                    {stageIndex > 0 && (
-                                                        <button
-                                                            title="Move backward"
-                                                            onClick={() => handleStageMove(deal, STAGES[stageIndex - 1].key)}
-                                                            className="p-1 rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                        >
-                                                            <PiCaretLeftBold className="text-xs" />
-                                                        </button>
-                                                    )}
-                                                    {stageIndex < STAGES.length - 1 && (
-                                                        <button
-                                                            title="Move forward"
-                                                            onClick={() => handleStageMove(deal, STAGES[stageIndex + 1].key)}
-                                                            className="p-1 rounded text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:hover:bg-primary-950/40"
-                                                        >
-                                                            <PiCaretRightBold className="text-xs" />
-                                                        </button>
+                                        return (
+                                            <article
+                                                className="ticket"
+                                                key={deal.id}
+                                                draggable
+                                                onDragStart={(e) => handleDragStart(e, deal.id)}
+                                            >
+                                                <div className="tag-list">
+                                                    <span className={`badge ${stage.badgeClass}`}>
+                                                        {deal.currency_code} {Number(deal.value || 0).toLocaleString()}
+                                                    </span>
+                                                    {deal.client && (
+                                                        <span className="badge">
+                                                            {deal.client.company_name || deal.client.name}
+                                                        </span>
                                                     )}
                                                 </div>
 
-                                                <div className="flex items-center gap-1">
-                                                    <button
-                                                        onClick={() => handleOpenEdit(deal)}
-                                                        className="p-1 text-gray-400 hover:text-primary-600"
-                                                    >
-                                                        <PiPencilSimpleBold className="text-sm" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(deal.id)}
-                                                        className="p-1 text-gray-400 hover:text-rose-600"
-                                                    >
-                                                        <PiTrashBold className="text-sm" />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </Card>
-                                    ))}
+                                                <strong>{deal.title}</strong>
 
-                                    {stageDeals.length === 0 && (
-                                        <div className="text-center py-8 text-xs text-gray-400">
-                                            No deals in this stage
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
+                                                <div>
+                                                    <div className="row between t-xs mb-1">
+                                                        <span className="t-3">Win probability</span>
+                                                        <span className="num">{deal.probability || 50}%</span>
+                                                    </div>
+                                                    <span
+                                                        className="bar bar--sm"
+                                                        style={{ '--v': `${deal.probability || 50}%`, '--c': 'var(--chart-ink)' }}
+                                                    >
+                                                        <span></span>
+                                                    </span>
+                                                </div>
+
+                                                <div className="ticket-foot">
+                                                    <span>
+                                                        {deal.expected_close_date
+                                                            ? `Due ${new Date(deal.expected_close_date).toLocaleDateString('en-GB', {
+                                                                  day: '2-digit',
+                                                                  month: 'short',
+                                                              })}`
+                                                            : `${deal.probability}% prob`}
+                                                    </span>
+                                                    <div className="row gap-1">
+                                                        <button
+                                                            type="button"
+                                                            className="icon-btn icon-btn--sm"
+                                                            title="Edit Deal"
+                                                            onClick={() => handleEdit(deal)}
+                                                        >
+                                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit"/></svg>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="icon-btn icon-btn--sm"
+                                                            title="Delete Deal"
+                                                            onClick={() => handleDelete(deal.id)}
+                                                        >
+                                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash"/></svg>
+                                                        </button>
+                                                        <span className="avatar avatar--sm avatar--ink">
+                                                            {initials}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        )
+                                    })
+                                )}
+                            </section>
                         )
                     })}
                 </div>
             )}
 
-            {/* Create / Edit Deal Dialog */}
-            <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} width={560}>
-                <div className="p-2">
-                    <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1">
-                        {editingDeal ? 'Edit Deal' : 'Add New Pipeline Deal'}
-                    </h4>
-                    <p className="text-xs text-gray-500 mb-4">
-                        Add a potential client opportunity to your freelancer sales pipeline.
-                    </p>
-
-                    <form onSubmit={handleSave} className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Deal Title *
-                            </label>
-                            <Input
-                                required
-                                value={formData.title}
-                                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                placeholder="e.g. Next.js SaaS MVP or Brand Identity"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Client
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.client_id}
-                                    onChange={(e) => handleClientChange(e.target.value)}
+            {/* Pica Native Deal Modal */}
+            {dialogOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                >
+                    <div className="modal modal--wide" style={{ display: 'block', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}>
+                        <form onSubmit={handleSaveDeal}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>{editingDeal ? 'Edit Deal Opportunity' : 'Add New Card'}</h2>
+                                    <p>Assign client, deal value, stage, and close date.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setDialogOpen(false)}
                                 >
-                                    <option value="">-- Select Client --</option>
-                                    {clients.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.company_name || c.name} ({c.currency_code})
-                                        </option>
-                                    ))}
-                                </select>
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                    <span className="sr-only">Close</span>
+                                </button>
                             </div>
 
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Currency *
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.currency_code}
-                                    onChange={(e) => setFormData({ ...formData, currency_code: e.target.value })}
+                            <div className="form-grid">
+                                <div className="field full">
+                                    <label className="label">Deal Title *</label>
+                                    <input
+                                        className="control"
+                                        required
+                                        value={formData.title}
+                                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                                        placeholder="e.g. Next.js SaaS MVP or E-Commerce Migration"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Client *</label>
+                                    <PicaSelect
+                                        value={formData.client_id}
+                                        onChange={(e) => handleClientChange(e.target.value)}
+                                        options={[
+                                            { value: '', label: '-- Select Client --' },
+                                            ...(Array.isArray(clients) ? clients : []).map((c) => ({
+                                                value: c.id,
+                                                label: `${c.company_name || c.name} (${c.currency_code})`,
+                                            })),
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Deal Value *</label>
+                                    <div className="input-group">
+                                        <span className="affix">{formData.currency_code}</span>
+                                        <input
+                                            className="control"
+                                            type="number"
+                                            step="any"
+                                            required
+                                            value={formData.value}
+                                            onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                                            placeholder="1500"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Stage</label>
+                                    <PicaSelect
+                                        value={formData.stage}
+                                        onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
+                                        options={STAGES.map((s) => ({
+                                            value: s.key,
+                                            label: s.title,
+                                        }))}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Win Probability (%)</label>
+                                    <input
+                                        className="control"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={formData.probability}
+                                        onChange={(e) => setFormData({ ...formData, probability: parseInt(e.target.value) || 0 })}
+                                    />
+                                </div>
+
+                                <div className="field full">
+                                    <label className="label">Expected Close Date</label>
+                                    <input
+                                        className="control"
+                                        type="date"
+                                        value={formData.expected_close_date}
+                                        onChange={(e) => setFormData({ ...formData, expected_close_date: e.target.value })}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-actions">
+                                <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() => setDialogOpen(false)}
                                 >
-                                    {currencies.map((curr) => (
-                                        <option key={curr.code} value={curr.code}>
-                                            {curr.symbol} {curr.code}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Deal Value *
-                                </label>
-                                <Input
-                                    type="number"
-                                    required
-                                    step="any"
-                                    value={formData.value}
-                                    onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                                    placeholder="5000"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Pipeline Stage
-                                </label>
-                                <select
-                                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                    value={formData.stage}
-                                    onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="btn btn--primary"
+                                    disabled={submitting}
                                 >
-                                    {STAGES.map((s) => (
-                                        <option key={s.key} value={s.key}>
-                                            {s.title}
-                                        </option>
-                                    ))}
-                                </select>
+                                    {submitting ? 'Saving…' : editingDeal ? 'Update Deal' : 'Add Card'}
+                                </button>
                             </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Probability (%)
-                                </label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    value={formData.probability}
-                                    onChange={(e) => setFormData({ ...formData, probability: e.target.value })}
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Expected Close Date
-                                </label>
-                                <Input
-                                    type="date"
-                                    value={formData.expected_close_date}
-                                    onChange={(e) => setFormData({ ...formData, expected_close_date: e.target.value })}
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Notes & Scope Details
-                            </label>
-                            <textarea
-                                rows={2}
-                                className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                                value={formData.notes}
-                                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                                placeholder="Client expectations, proposal links, next steps..."
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
-                            <Button type="button" variant="default" onClick={() => setDialogOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" variant="solid">
-                                {editingDeal ? 'Update Deal' : 'Create Deal'}
-                            </Button>
-                        </div>
-                    </form>
+                        </form>
+                    </div>
                 </div>
-            </Dialog>
+            )}
         </div>
     )
 }

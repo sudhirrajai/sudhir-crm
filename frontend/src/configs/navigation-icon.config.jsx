@@ -5,7 +5,11 @@ import {
     PiUsersDuotone,
     PiBriefcaseDuotone,
     PiCurrencyCircleDollarDuotone,
+    PiHardDrivesDuotone,
+    PiFileTextDuotone,
+    PiFolderDuotone,
     PiAcornDuotone,
+    PiGearDuotone,
 } from 'react-icons/pi'
 
 const navigationIcon = {
@@ -14,7 +18,11 @@ const navigationIcon = {
     pipelines: <PiKanbanDuotone />,
     clients: <PiUsersDuotone />,
     projects: <PiBriefcaseDuotone />,
+    documents: <PiFileTextDuotone />,
+    files: <PiFolderDuotone />,
+    hosting: <PiHardDrivesDuotone />,
     currencies: <PiCurrencyCircleDollarDuotone />,
+    settings: <PiGearDuotone />,
     singleMenu: <PiAcornDuotone />,
 }
 
