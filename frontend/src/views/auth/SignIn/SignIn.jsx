@@ -5,8 +5,8 @@ import PicaSprite from '@/components/pica/PicaSprite'
 
 const SignIn = () => {
     const { signIn } = useAuth()
-    const [email, setEmail] = useState('admin@crm.local')
-    const [password, setPassword] = useState('password')
+    const [email, setEmail] = useState('')
+    const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [keepSignedIn, setKeepSignedIn] = useState(true)
     const [loading, setLoading] = useState(false)
@@ -120,19 +120,6 @@ const SignIn = () => {
                                 {loading ? 'Signing in…' : 'Sign in'}
                             </button>
                         </form>
-
-                        <div
-                            style={{
-                                fontSize: '0.82rem',
-                                padding: '0.75rem',
-                                borderRadius: 'var(--r-md, 8px)',
-                                background: 'var(--surface-2, #f5f5f3)',
-                                border: '1px solid var(--border)',
-                            }}
-                        >
-                            <span className="t-2">Default demo login: </span>
-                            <b className="mono">admin@crm.local</b> / <b className="mono">password</b>
-                        </div>
                     </div>
                     <p className="auth-foot">
                         © <span>{new Date().getFullYear()}</span> Freelancer CRM Studio · <Link to="/forgot-password">Forgot password?</Link>
