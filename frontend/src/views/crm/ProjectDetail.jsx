@@ -230,6 +230,20 @@ const ProjectDetail = () => {
         }
     }
 
+    // Delete Milestone
+    const handleDeleteMilestone = async (mId) => {
+        const updatedMilestones = milestones.filter((m) => m.id !== mId)
+        setProject((prev) => ({ ...prev, milestones: updatedMilestones }))
+
+        try {
+            await apiUpdateProject(project.id, {
+                milestones: updatedMilestones,
+            })
+        } catch (err) {
+            console.error('Failed to delete milestone', err)
+        }
+    }
+
     // Save Edit Project
     const handleSaveProject = async (e) => {
         e.preventDefault()
@@ -436,7 +450,9 @@ const ProjectDetail = () => {
                         <span className="kpi-aside">{reachedMilestonesCount} / {milestones.length}</span>
                     </div>
                     <span className="kpi-value">
-                        {milestones.find((m) => m.status === 'in_progress')?.title || (progressPercent === 100 ? 'Delivered' : 'On Track')}
+                        {milestones.length === 0
+                            ? 'No milestones'
+                            : milestones.find((m) => m.status === 'in_progress')?.title || (progressPercent === 100 ? 'Delivered' : 'On Track')}
                     </span>
                     <div className="kpi-visual">
                         <span className="kpi-aside">
@@ -529,35 +545,59 @@ const ProjectDetail = () => {
                         </button>
                     </div>
 
-                    <ol className="track" role="list">
-                        {milestones.map((milestone) => {
-                            const isDone = milestone.status === 'reached'
-                            const isNow = milestone.status === 'in_progress'
+                    {milestones.length === 0 ? (
+                        <div style={{ padding: 'var(--s-6)', textAlign: 'center' }}>
+                            <p className="t-sm t-3">No milestones added yet.</p>
+                            <button
+                                type="button"
+                                className="btn btn--sm mt-2 no-print"
+                                onClick={() => setMilestoneModalOpen(true)}
+                            >
+                                + Add First Milestone
+                            </button>
+                        </div>
+                    ) : (
+                        <ol className="track" role="list">
+                            {milestones.map((milestone) => {
+                                const isDone = milestone.status === 'reached'
+                                const isNow = milestone.status === 'in_progress'
 
-                            return (
-                                <li
-                                    key={milestone.id}
-                                    className={`${isDone ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`}
-                                    style={{ cursor: 'pointer' }}
-                                    title="Click to toggle status: pending -> in progress -> reached"
-                                    onClick={() => handleCycleMilestone(milestone.id)}
-                                >
-                                    <div>
-                                        <strong>{milestone.title}</strong>
-                                        <time className="t-xs">
-                                            {milestone.target_date
-                                                ? new Date(milestone.target_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-                                                : 'Scheduled'}
-                                            {' · '}
-                                            <span className="mono" style={{ fontSize: '0.75rem' }}>
-                                                {isDone ? '✓ Reached' : isNow ? '● In Progress' : '○ Pending'}
-                                            </span>
-                                        </time>
-                                    </div>
-                                </li>
-                            )
-                        })}
-                    </ol>
+                                return (
+                                    <li
+                                        key={milestone.id}
+                                        className={`${isDone ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`}
+                                        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}
+                                        title="Click to toggle status: pending -> in progress -> reached"
+                                        onClick={() => handleCycleMilestone(milestone.id)}
+                                    >
+                                        <div>
+                                            <strong>{milestone.title}</strong>
+                                            <time className="t-xs">
+                                                {milestone.target_date
+                                                    ? new Date(milestone.target_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+                                                    : 'Scheduled'}
+                                                {' · '}
+                                                <span className="mono" style={{ fontSize: '0.75rem' }}>
+                                                    {isDone ? '✓ Reached' : isNow ? '● In Progress' : '○ Pending'}
+                                                </span>
+                                            </time>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="icon-btn icon-btn--sm no-print"
+                                            title="Remove milestone"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleDeleteMilestone(milestone.id)
+                                            }}
+                                        >
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                        </button>
+                                    </li>
+                                )
+                            })}
+                        </ol>
+                    )}
                 </section>
             </div>
 

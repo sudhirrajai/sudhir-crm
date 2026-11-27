@@ -46,23 +46,8 @@ class ProjectController extends Controller
             'milestones' => 'nullable|array',
         ]);
 
-        if (empty($validated['milestones'])) {
-            $validated['milestones'] = [
-                ['id' => 'm1', 'title' => 'Discovery & Scope', 'target_date' => $validated['start_date'] ?? date('Y-m-d'), 'status' => 'reached'],
-                ['id' => 'm2', 'title' => 'Architecture & Design', 'target_date' => date('Y-m-d', strtotime('+7 days')), 'status' => 'reached'],
-                ['id' => 'm3', 'title' => 'Core Build & Features', 'target_date' => date('Y-m-d', strtotime('+20 days')), 'status' => 'in_progress'],
-                ['id' => 'm4', 'title' => 'Final QA & Deployment', 'target_date' => $validated['deadline'] ?? date('Y-m-d', strtotime('+30 days')), 'status' => 'pending'],
-            ];
-        }
-
-        if (empty($validated['tasks'])) {
-            $validated['tasks'] = [
-                ['id' => 't1', 'title' => 'Project kickoff & requirement gathering', 'category' => 'Specs', 'priority' => 'high', 'completed' => true, 'assignee' => 'Lead'],
-                ['id' => 't2', 'title' => 'Architecture & database schema design', 'category' => 'Backend', 'priority' => 'high', 'completed' => true, 'assignee' => 'Backend'],
-                ['id' => 't3', 'title' => 'Implementation of core functional modules', 'category' => 'Frontend & API', 'priority' => 'high', 'completed' => false, 'assignee' => 'Full-Stack'],
-                ['id' => 't4', 'title' => 'Client UAT, documentation and handover', 'category' => 'QA', 'priority' => 'medium', 'completed' => false, 'assignee' => 'Client'],
-            ];
-        }
+        $validated['milestones'] = $validated['milestones'] ?? [];
+        $validated['tasks'] = $validated['tasks'] ?? [];
 
         $project = Project::create($validated);
         $project->load('client:id,name,company_name,currency_code');
@@ -73,26 +58,8 @@ class ProjectController extends Controller
     {
         $project->load(['client', 'invoices.items']);
 
-        // Default milestones if empty
-        if (empty($project->milestones)) {
-            $project->milestones = [
-                ['id' => 'm1', 'title' => 'Discovery & Requirements', 'target_date' => $project->start_date?->format('Y-m-d') ?? '2026-11-15', 'status' => 'reached'],
-                ['id' => 'm2', 'title' => 'Architecture & Prototype', 'target_date' => '2026-11-20', 'status' => 'reached'],
-                ['id' => 'm3', 'title' => 'Core Development & Beta', 'target_date' => '2026-12-05', 'status' => $project->progress >= 70 ? 'reached' : 'in_progress'],
-                ['id' => 'm4', 'title' => 'Final QA & Production Delivery', 'target_date' => $project->deadline?->format('Y-m-d') ?? '2026-12-25', 'status' => $project->progress >= 100 ? 'reached' : 'pending'],
-            ];
-        }
-
-        // Default tasks if empty
-        if (empty($project->tasks)) {
-            $project->tasks = [
-                ['id' => 't1', 'title' => 'Requirement gathering & initial specification', 'category' => 'Specs', 'priority' => 'high', 'completed' => true, 'assignee' => 'Lead'],
-                ['id' => 't2', 'title' => 'Database schema modeling & migrations', 'category' => 'Backend', 'priority' => 'high', 'completed' => true, 'assignee' => 'Backend'],
-                ['id' => 't3', 'title' => 'Build reactive UI screens and state flows', 'category' => 'Frontend', 'priority' => 'high', 'completed' => ($project->progress ?? 0) >= 50, 'assignee' => 'Frontend'],
-                ['id' => 't4', 'title' => 'Integrate billing, currency and reports', 'category' => 'Full-Stack', 'priority' => 'medium', 'completed' => false, 'assignee' => 'Engineer'],
-                ['id' => 't5', 'title' => 'Client validation, acceptance testing & sign-off', 'category' => 'QA', 'priority' => 'low', 'completed' => ($project->progress ?? 0) >= 100, 'assignee' => 'Client'],
-            ];
-        }
+        $project->milestones = $project->milestones ?? [];
+        $project->tasks = $project->tasks ?? [];
 
         // Find linked documents
         $documents = Document::where('project_id', $project->id)
@@ -143,11 +110,15 @@ class ProjectController extends Controller
         ]);
 
         // Auto-recalculate progress if tasks are sent
-        if (isset($validated['tasks']) && is_array($validated['tasks']) && count($validated['tasks']) > 0) {
-            $completedTasks = count(array_filter($validated['tasks'], fn($t) => !empty($t['completed'])));
-            $validated['progress'] = (int) round(($completedTasks / count($validated['tasks'])) * 100);
-            if ($validated['progress'] === 100) {
-                $validated['status'] = 'completed';
+        if (array_key_exists('tasks', $validated) && is_array($validated['tasks'])) {
+            if (count($validated['tasks']) > 0) {
+                $completedTasks = count(array_filter($validated['tasks'], fn($t) => !empty($t['completed'])));
+                $validated['progress'] = (int) round(($completedTasks / count($validated['tasks'])) * 100);
+                if ($validated['progress'] === 100) {
+                    $validated['status'] = 'completed';
+                }
+            } else {
+                $validated['progress'] = 0;
             }
         }
 
