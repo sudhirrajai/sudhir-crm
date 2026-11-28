@@ -475,7 +475,14 @@ const Projects = () => {
                                     <label className="label">Status</label>
                                     <PicaSelect
                                         value={formData.status}
-                                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                                        onChange={(e) => {
+                                            const nextStatus = e.target.value
+                                            setFormData((prev) => ({
+                                                ...prev,
+                                                status: nextStatus,
+                                                progress: nextStatus === 'completed' ? 100 : prev.progress,
+                                            }))
+                                        }}
                                         options={[
                                             { value: 'not_started', label: 'Planning' },
                                             { value: 'in_progress', label: 'Active / In Progress' },
@@ -494,7 +501,14 @@ const Projects = () => {
                                         min="0"
                                         max="100"
                                         value={formData.progress}
-                                        onChange={(e) => setFormData({ ...formData, progress: parseInt(e.target.value) || 0 })}
+                                        onChange={(e) => {
+                                            const nextProg = parseInt(e.target.value) || 0
+                                            setFormData((prev) => ({
+                                                ...prev,
+                                                progress: nextProg,
+                                                status: nextProg === 100 ? 'completed' : prev.status === 'completed' ? 'in_progress' : prev.status,
+                                            }))
+                                        }}
                                     />
                                 </div>
 
