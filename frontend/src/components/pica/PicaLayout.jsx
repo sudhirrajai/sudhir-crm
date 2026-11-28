@@ -270,6 +270,41 @@ const PicaLayout = ({ children }) => {
 
     const isCurrent = (p) => location.pathname === p
 
+    const currentPageLabel =
+        location.pathname === '/dashboard-projects'
+            ? 'Projects Dashboard'
+            : location.pathname === '/invoices'
+            ? 'Invoices'
+            : location.pathname === '/pipelines'
+            ? 'Pipeline & Kanban'
+            : location.pathname === '/clients'
+            ? 'Clients'
+            : location.pathname === '/projects'
+            ? 'Projects'
+            : location.pathname === '/documents'
+            ? 'Documents & BRD'
+            : location.pathname === '/files'
+            ? 'File Manager'
+            : location.pathname === '/hosting'
+            ? 'VPS Hosting & Margin'
+            : location.pathname === '/currencies'
+            ? 'Currencies'
+            : location.pathname === '/settings'
+            ? 'Settings & AI'
+            : location.pathname === '/profile'
+            ? 'Profile & Business Portal'
+            : location.pathname.startsWith('/project/')
+            ? 'Project Details'
+            : location.pathname.startsWith('/invoice/')
+            ? 'Invoice Details'
+            : 'CRM Dashboard'
+
+    const studioTitle = profileData.studio_name || 'Freelancer Studio'
+
+    useEffect(() => {
+        document.title = `${currentPageLabel} · ${studioTitle}`
+    }, [currentPageLabel, studioTitle])
+
     return (
         <>
             <PicaSprite />
@@ -285,7 +320,7 @@ const PicaLayout = ({ children }) => {
                     <div className="row between" style={{ paddingRight: 'var(--s-3)' }}>
                         <NavLink to="/dashboard-crm" className="brand" onClick={() => setDrawerOpen(false)}>
                             <span className="brand-mark" aria-hidden="true" />
-                            <span>Pica Studio</span>
+                            <span>{studioTitle}</span>
                         </NavLink>
                         <button
                             type="button"
@@ -460,41 +495,13 @@ const PicaLayout = ({ children }) => {
 
                         <NavLink to="/dashboard-crm" className="brand">
                             <span className="brand-mark" aria-hidden="true" />
-                            <span>Pica</span>
+                            <span>{studioTitle}</span>
                         </NavLink>
 
                         <nav className="top-crumbs" aria-label="Breadcrumb">
                             <ol className="crumbs">
-                                <li><span>Studio</span></li>
-                                <li>
-                                    {location.pathname === '/dashboard-projects'
-                                        ? 'Projects Dashboard'
-                                        : location.pathname === '/invoices'
-                                        ? 'Invoices'
-                                        : location.pathname === '/pipelines'
-                                        ? 'Pipeline & Kanban'
-                                        : location.pathname === '/clients'
-                                        ? 'Clients'
-                                        : location.pathname === '/projects'
-                                        ? 'Projects'
-                                        : location.pathname === '/documents'
-                                        ? 'Documents & BRD'
-                                        : location.pathname === '/files'
-                                        ? 'File Manager'
-                                        : location.pathname === '/hosting'
-                                        ? 'VPS Hosting & Margin'
-                                        : location.pathname === '/currencies'
-                                        ? 'Currencies'
-                                        : location.pathname === '/settings'
-                                        ? 'Settings & AI'
-                                        : location.pathname === '/profile'
-                                        ? 'Profile & Business Portal'
-                                        : location.pathname.startsWith('/project/')
-                                        ? 'Project Details'
-                                        : location.pathname.startsWith('/invoice/')
-                                        ? 'Invoice Details'
-                                        : 'CRM Dashboard'}
-                                </li>
+                                <li><span>{studioTitle}</span></li>
+                                <li>{currentPageLabel}</li>
                             </ol>
                         </nav>
 

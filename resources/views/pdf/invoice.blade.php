@@ -121,10 +121,20 @@
   <table class="header-table">
     <tr>
       <td style="width: 60%;">
-        <div style="margin-bottom: 6px;">
-          <span class="brand-box"></span>
-          <span class="studio-name">{{ $studio['name'] }}</span>
-        </div>
+        @php
+          $logoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#111827"/><rect x="12" y="12" width="7" height="7" rx="2" fill="#f2ff3a"/></svg>';
+          $logoSrc = 'data:image/svg+xml;base64,' . base64_encode($logoSvg);
+        @endphp
+        <table style="width: auto; margin-bottom: 6px;">
+          <tr>
+            <td style="vertical-align: middle; padding-right: 7px;">
+              <img src="{{ $logoSrc }}" width="22" height="22" alt="Logo" style="display: block;" />
+            </td>
+            <td style="vertical-align: middle;">
+              <span class="studio-name">{{ $studio['name'] }}</span>
+            </td>
+          </tr>
+        </table>
         <div class="muted">
           {{ $studio['tagline'] }}<br>
           @if(!empty($studio['address']))
