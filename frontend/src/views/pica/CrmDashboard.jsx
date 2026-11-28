@@ -81,21 +81,44 @@ const CrmDashboard = () => {
         }
     }
 
-    // Calculations for Pipeline funnel
+    // Calculations for Pipeline funnel & Base Currency
+    const baseCode = stats?.base_currency?.code || 'INR'
+    const baseSym = stats?.base_currency?.symbol || '₹'
     const activeDeals = deals.filter(d => d.stage !== 'lost')
     const wonDeals = deals.filter(d => d.stage === 'won')
     const wonCount = wonDeals.length
-    const totalPipelineVal = deals.reduce((acc, d) => acc + Number(d.value || 0), 0)
+    const totalPipelineBase = stats?.pipeline_total_base ?? deals.reduce((acc, d) => acc + Number(d.value || 0), 0)
+    const wonRevenueBase = stats?.won_deals_base ?? wonDeals.reduce((a, b) => a + Number(b.value || 0), 0)
     const winRate = deals.length > 0 ? Math.round((wonCount / deals.length) * 100) : 0
     const leadsCount = deals.filter(d => d.stage === 'lead').length
 
-    const funnelStages = [
-        { key: 'lead', label: 'Lead', count: deals.filter(d => d.stage === 'lead').length, val: deals.filter(d => d.stage === 'lead').reduce((a, b) => a + Number(b.value || 0), 0), v: '100%' },
-        { key: 'qualified', label: 'Qualified', count: deals.filter(d => d.stage === 'qualified').length, val: deals.filter(d => d.stage === 'qualified').reduce((a, b) => a + Number(b.value || 0), 0), v: '75%' },
-        { key: 'proposal', label: 'Proposal', count: deals.filter(d => d.stage === 'proposal').length, val: deals.filter(d => d.stage === 'proposal').reduce((a, b) => a + Number(b.value || 0), 0), v: '55%' },
-        { key: 'negotiation', label: 'Negotiation', count: deals.filter(d => d.stage === 'negotiation').length, val: deals.filter(d => d.stage === 'negotiation').reduce((a, b) => a + Number(b.value || 0), 0), v: '35%' },
-        { key: 'won', label: 'Won', count: wonCount, val: wonDeals.reduce((a, b) => a + Number(b.value || 0), 0), v: '20%', isLast: true },
-    ]
+    const totalInvoiced = Number(stats?.total_invoiced || 0)
+    const totalPaid = Number(stats?.total_paid || 0)
+    const totalPending = Number(stats?.total_pending || 0)
+    const collectionPercent = totalInvoiced > 0 ? Math.min(100, Math.round((totalPaid / totalInvoiced) * 100)) : 0
+
+    const stageStatsMap = {}
+    ;(stats?.deals_by_stage || []).forEach((row) => {
+        stageStatsMap[row.stage] = row
+    })
+
+    const rawStages = ['lead', 'qualified', 'proposal', 'negotiation', 'won'].map((key) => {
+        const sDeals = deals.filter(d => d.stage === key)
+        const statRow = stageStatsMap[key]
+        const valBase = statRow ? Number(statRow.total_value_base ?? statRow.total_value ?? 0) : sDeals.reduce((a, b) => a + Number(b.value || 0), 0)
+        return {
+            key,
+            label: STAGE_LABELS[key],
+            count: statRow ? Number(statRow.count) : sDeals.length,
+            val: valBase,
+            isLast: key === 'won',
+        }
+    })
+    const maxStageVal = Math.max(1, ...rawStages.map(s => s.val))
+    const funnelStages = rawStages.map((s) => ({
+        ...s,
+        v: s.val > 0 ? `${Math.max(12, Math.round((s.val / maxStageVal) * 100))}%` : '8%',
+    }))
 
     return (
         <div>
@@ -103,7 +126,7 @@ const CrmDashboard = () => {
             <div className="page-head">
                 <div>
                     <h1>CRM</h1>
-                    <p className="lede">Pipeline, deals and client performance for your studio, Q4 2026.</p>
+                    <p className="lede">Pipeline, deals and client performance in your default currency ({baseCode} {baseSym}).</p>
                 </div>
                 <div className="page-actions">
                     <NavLink to="/pipelines" className="btn">
@@ -131,8 +154,8 @@ const CrmDashboard = () => {
                 <section className="card card--accent kpi-card span-3 xl-6" aria-label="Pipeline value">
                     <div className="row between top">
                         <div className="kpi">
-                            <span className="kpi-label">Pipeline value</span>
-                            <span className="kpi-value">${totalPipelineVal.toLocaleString()}</span>
+                            <span className="kpi-label">Pipeline value ({baseCode})</span>
+                            <span className="kpi-value">{baseSym}{Number(totalPipelineBase).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                         </div>
                         <span className="kpi-icon">
                             <svg className="icon" aria-hidden="true"><use href="#i-layers"/></svg>
@@ -162,7 +185,7 @@ const CrmDashboard = () => {
                     <div className="kpi-foot">
                         <span className="delta is-up">
                             <svg className="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
-                            ${wonDeals.reduce((a, b) => a + Number(b.value || 0), 0).toLocaleString()}
+                            {baseSym}{Number(wonRevenueBase).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                         </span>
                         <span className="kpi-note">total won revenue</span>
                     </div>
@@ -211,42 +234,42 @@ const CrmDashboard = () => {
                 <section className="card span-8 xl-12" aria-labelledby="wonTitle">
                     <div className="card-head">
                         <div>
-                            <h2 className="card-title" id="wonTitle">Revenue won &amp; Targets</h2>
-                            <p className="card-sub">Closed-won revenue across client currencies converted to base INR</p>
+                            <h2 className="card-title" id="wonTitle">Revenue won &amp; Collections</h2>
+                            <p className="card-sub">All client invoices converted to your default currency ({baseCode})</p>
                         </div>
                         <ul className="legend">
-                            <li><span className="mark c-ink" />Won (₹)</li>
-                            <li><span className="mark c-blue" />Target (₹)</li>
+                            <li><span className="mark c-ink" />Received ({baseSym})</li>
+                            <li><span className="mark c-blue" />Invoiced ({baseSym})</li>
                         </ul>
                     </div>
 
                     <div style={{ minHeight: '14rem' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))', gap: 'var(--s-3)' }} className="mb-4">
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8.5rem, 1fr))', gap: 'var(--s-3)' }} className="mb-4">
                             <div className="inset">
-                                <span className="t-xs t-3 d-block">Base Currency</span>
-                                <strong className="t-md num">{stats?.base_currency?.code || 'INR (₹)'}</strong>
+                                <span className="t-xs t-3 d-block">Default Currency</span>
+                                <strong className="t-md num">{baseCode} ({baseSym})</strong>
                             </div>
                             <div className="inset">
                                 <span className="t-xs t-3 d-block">Total Invoiced</span>
-                                <strong className="t-md num">₹{Number(stats?.total_invoiced || 0).toLocaleString()}</strong>
+                                <strong className="t-md num">{baseSym}{totalInvoiced.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                             </div>
                             <div className="inset">
                                 <span className="t-xs t-3 d-block">Total Received</span>
-                                <strong className="t-md num" style={{ color: 'var(--chart-ink)' }}>₹{Number(stats?.total_paid || 0).toLocaleString()}</strong>
+                                <strong className="t-md num" style={{ color: 'var(--chart-ink)' }}>{baseSym}{totalPaid.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                             </div>
                             <div className="inset">
                                 <span className="t-xs t-3 d-block">Pending Balance</span>
-                                <strong className="t-md num" style={{ color: 'var(--pink)' }}>₹{Number(stats?.total_pending || 0).toLocaleString()}</strong>
+                                <strong className="t-md num" style={{ color: 'var(--pink)' }}>{baseSym}{totalPending.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
                             </div>
                         </div>
 
                         {/* Progress Meter Bar */}
                         <div className="mt-6">
                             <div className="row between t-sm mb-2">
-                                <span>Quarterly Target Milestone</span>
-                                <strong className="num">78% achieved</strong>
+                                <span>Invoice Collection Rate</span>
+                                <strong className="num">{collectionPercent}% collected</strong>
                             </div>
-                            <div className="bar bar--sm" style={{ '--v': '78%', '--c': 'var(--chart-ink)' }}>
+                            <div className="bar bar--sm" style={{ '--v': `${collectionPercent}%`, '--c': 'var(--chart-ink)' }}>
                                 <span></span>
                             </div>
                         </div>
@@ -257,7 +280,7 @@ const CrmDashboard = () => {
                     <div className="card-head">
                         <div>
                             <h2 className="card-title" id="stageTitle">Pipeline by stage</h2>
-                            <p className="card-sub">Open value and deal count</p>
+                            <p className="card-sub">Open value ({baseCode}) and deal count</p>
                         </div>
                         <NavLink to="/pipelines" className="link">
                             Board <svg className="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>
@@ -271,7 +294,7 @@ const CrmDashboard = () => {
                                 className={stage.isLast ? 'is-last' : ''}
                             >
                                 <span>{stage.label} · {stage.count} deals</span>
-                                <b className="num">${stage.val.toLocaleString()}</b>
+                                <b className="num">{baseSym}{Number(stage.val).toLocaleString(undefined, { maximumFractionDigits: 2 })}</b>
                             </li>
                         ))}
                     </ol>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CrmSetting;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -136,6 +137,71 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Your password has been updated successfully.',
+        ]);
+    }
+
+    public function getProfile(Request $request): JsonResponse
+    {
+        $user = $request->user() ?: User::first();
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+
+        return response()->json([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'authority' => ['admin', 'user'],
+            ],
+            'profile' => [
+                'studio_name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
+                'job_title' => CrmSetting::get('profile_job_title', 'Lead Engineer'),
+                'phone' => CrmSetting::get('profile_phone', ''),
+                'location' => CrmSetting::get('profile_location', ''),
+            ],
+        ]);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user() ?: User::first();
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'studio_name' => 'nullable|string|max:255',
+            'job_title' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:60',
+            'location' => 'nullable|string|max:255',
+        ]);
+
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->save();
+
+        CrmSetting::set('profile_studio_name', $validated['studio_name'] ?? 'Freelancer Studio', 'profile');
+        CrmSetting::set('profile_job_title', $validated['job_title'] ?? 'Lead Engineer', 'profile');
+        CrmSetting::set('profile_phone', $validated['phone'] ?? '', 'profile');
+        CrmSetting::set('profile_location', $validated['location'] ?? '', 'profile');
+
+        return response()->json([
+            'message' => 'Profile updated successfully',
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'authority' => ['admin', 'user'],
+            ],
+            'profile' => [
+                'studio_name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
+                'job_title' => CrmSetting::get('profile_job_title', 'Lead Engineer'),
+                'phone' => CrmSetting::get('profile_phone', ''),
+                'location' => CrmSetting::get('profile_location', ''),
+            ],
         ]);
     }
 }

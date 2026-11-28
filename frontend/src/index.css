@@ -282,6 +282,20 @@ html.dark .page {
     background-color: var(--surface-3) !important;
 }
 
+/* Fix sidebar bottom fade dimming items in dark mode */
+.nav:after {
+    display: none !important;
+}
+
+.sidebar .nav-link {
+    color: var(--text-2);
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link[aria-current="page"] {
+    color: var(--text);
+}
+
 /* Mobile & Tablet Responsive Fixes */
 .sidebar-close-btn {
     display: none;

@@ -84,9 +84,22 @@ const ProjectsDashboard = () => {
         }
     }
 
-    const activeCount = projects.filter(p => p.status === 'in_progress' || p.status === 'planning').length
+    const activeCount = projects.filter(p => p.status === 'in_progress' || p.status === 'planning' || p.status === 'review').length
     const completedCount = projects.filter(p => p.status === 'completed').length
-    const totalBudget = projects.reduce((acc, p) => acc + Number(p.budget || 0), 0)
+    const completionPct = projects.length > 0 ? Math.round((completedCount / projects.length) * 100) : 0
+
+    const baseCurrency = currencies.find(c => c.is_default) || currencies[0] || { code: 'INR', symbol: '₹', exchange_rate: 1 }
+    const baseRate = Number(baseCurrency.exchange_rate) > 0 ? Number(baseCurrency.exchange_rate) : 1
+    const baseSym = baseCurrency.symbol || '₹'
+
+    const totalContractBase = projects.reduce((acc, p) => {
+        const rawAmt = p.billing_type === 'hourly'
+            ? (Number(p.rate || p.hourly_rate || 0) * Number(p.total_hours_logged || 0))
+            : Number(p.budget || 0)
+        const curr = currencies.find(c => c.code === p.currency_code)
+        const rate = curr ? Number(curr.exchange_rate || 1) : 1
+        return acc + (rawAmt * rate) / baseRate
+    }, 0)
 
     return (
         <div>
@@ -169,23 +182,23 @@ const ProjectsDashboard = () => {
                     <div className="kpi-foot">
                         <span className="delta is-up">
                             <svg className="icon" aria-hidden="true"><use href="#i-arrow-up"/></svg>
-                            100%
+                            {projects.length}
                         </span>
-                        <span className="kpi-note">multi-currency billing active</span>
+                        <span className="kpi-note">projects across {clients.length} clients</span>
                     </div>
                 </section>
 
                 <section className="card card--accent kpi-card span-3 xl-6" aria-label="Budget used">
                     <div className="row between top">
                         <div className="kpi">
-                            <span className="kpi-label">Total Contract Value</span>
-                            <span className="kpi-value">${totalBudget.toLocaleString()}</span>
+                            <span className="kpi-label">Contract Value ({baseCurrency.code})</span>
+                            <span className="kpi-value">{baseSym}{Math.round(totalContractBase).toLocaleString()}</span>
                         </div>
-                        <div className="ring" style={{ '--v': 68, '--size': '3rem', '--w': '0.4rem', '--ring-hole': 'var(--yellow)' }}>
-                            <span className="sr-only">68%</span>
+                        <div className="ring" style={{ '--v': completionPct, '--size': '3rem', '--w': '0.4rem', '--ring-hole': 'var(--yellow)' }}>
+                            <span className="sr-only">{completionPct}%</span>
                         </div>
                     </div>
-                    <div className="kpi-foot">Across {projects.length} recorded project contracts</div>
+                    <div className="kpi-foot">{completionPct}% completion across {projects.length} projects</div>
                 </section>
             </div>
 
@@ -328,19 +341,28 @@ const ProjectsDashboard = () => {
                     </div>
 
                     <ul className="list">
-                        {projects.slice(0, 4).map((p, idx) => (
-                            <li key={p.id}>
-                                <span className="date-chip">
-                                    <b>{10 + idx * 4}</b>
-                                    <small>Dec</small>
-                                </span>
-                                <span className="grow">
-                                    <span className="title font-bold">{p.name}</span>
-                                    <span className="meta">{p.client?.company_name || 'Client Project'} · Final Sign-Off</span>
-                                </span>
-                                <span className="badge">{p.billing_type}</span>
-                            </li>
-                        ))}
+                        {projects.length === 0 ? (
+                            <li className="t-sm t-3">No upcoming deliverables scheduled.</li>
+                        ) : (
+                            projects.slice(0, 4).map((p) => {
+                                const dDate = p.deadline ? new Date(p.deadline) : null
+                                const dayStr = dDate ? dDate.getDate() : '—'
+                                const monStr = dDate ? dDate.toLocaleDateString('en-US', { month: 'short' }) : 'TBD'
+                                return (
+                                    <li key={p.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/projects/${p.id}`)}>
+                                        <span className="date-chip">
+                                            <b>{dayStr}</b>
+                                            <small>{monStr}</small>
+                                        </span>
+                                        <span className="grow">
+                                            <span className="title font-bold">{p.name}</span>
+                                            <span className="meta">{p.client?.company_name || p.client?.name || 'Client Project'} · {p.progress || 0}% complete</span>
+                                        </span>
+                                        <span className="badge">{p.billing_type}</span>
+                                    </li>
+                                )
+                            })
+                        )}
                     </ul>
                 </section>
 

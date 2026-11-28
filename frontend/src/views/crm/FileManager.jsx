@@ -19,7 +19,9 @@ import {
     PiFileImageFill,
     PiFileCodeFill,
     PiFileArchiveFill,
+    PiFilePdfFill,
     PiFileFill,
+    PiEyeBold,
 } from 'react-icons/pi'
 
 const FILE_TYPES = [
@@ -32,12 +34,33 @@ const FILE_TYPES = [
 
 const FOLDER_COLORS = ['#6366F1', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#F2FF3A']
 
-const getFileIcon = (fileType) => {
+const getFileExt = (file) => {
+    const ext = (file?.extension || file?.original_name?.split('.').pop() || '').toLowerCase()
+    return ext
+}
+
+const getFileTypeBadge = (file) => {
+    const ext = getFileExt(file)
+    if (ext === 'pdf') return { label: 'PDF Document', cls: 'badge--pink' }
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) return { label: `${ext.toUpperCase()} Image`, cls: 'badge--blue' }
+    if (['html', 'htm'].includes(ext)) return { label: 'CRM Document', cls: 'badge--yellow' }
+    if (['doc', 'docx', 'rtf', 'txt', 'md'].includes(ext)) return { label: `${ext.toUpperCase()} Doc`, cls: 'badge--blue' }
+    if (['csv', 'xls', 'xlsx'].includes(ext)) return { label: `${ext.toUpperCase()} Sheet`, cls: 'badge--ink' }
+    if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return { label: `${ext.toUpperCase()} Archive`, cls: '' }
+    if (['js', 'jsx', 'ts', 'tsx', 'php', 'py', 'json', 'css', 'sql', 'xml', 'yml'].includes(ext)) return { label: `${ext.toUpperCase()} Code`, cls: 'badge--ink' }
+    return { label: ext ? ext.toUpperCase() : (file?.file_type || 'File'), cls: '' }
+}
+
+const getFileIcon = (fileType, ext = '') => {
+    if (ext === 'pdf') {
+        return <PiFilePdfFill style={{ width: '1.4rem', height: '1.4rem', color: '#EF4444' }} />
+    }
+    if (fileType === 'image' || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+        return <PiFileImageFill style={{ width: '1.4rem', height: '1.4rem', color: 'var(--pink, #ff2d87)' }} />
+    }
     switch (fileType) {
         case 'document':
             return <PiFileTextFill style={{ width: '1.4rem', height: '1.4rem', color: 'var(--blue, #1f7bff)' }} />
-        case 'image':
-            return <PiFileImageFill style={{ width: '1.4rem', height: '1.4rem', color: 'var(--pink, #ff2d87)' }} />
         case 'code':
             return <PiFileCodeFill style={{ width: '1.4rem', height: '1.4rem', color: '#10B981' }} />
         case 'archive':
@@ -95,6 +118,40 @@ const FileManager = () => {
         folder_id: '',
         notes: '',
     })
+
+    // Built-in Document & File Viewer Modal
+    const [viewerFile, setViewerFile] = useState(null)
+    const [viewerContent, setViewerContent] = useState('')
+    const [viewerLoading, setViewerLoading] = useState(false)
+
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape' && viewerFile) {
+                setViewerFile(null)
+            }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [viewerFile])
+
+    const handleOpenViewer = async (file) => {
+        setViewerFile(file)
+        setViewerContent('')
+        const ext = getFileExt(file)
+        const isTextOrHtml = ['html', 'htm', 'txt', 'md', 'json', 'csv', 'xml', 'sql', 'js', 'jsx', 'ts', 'tsx', 'php', 'css', 'yml', 'yaml', 'env'].includes(ext)
+        if (isTextOrHtml && file?.url) {
+            try {
+                setViewerLoading(true)
+                const resp = await fetch(file.url)
+                const txt = await resp.text()
+                setViewerContent(txt)
+            } catch {
+                setViewerContent('')
+            } finally {
+                setViewerLoading(false)
+            }
+        }
+    }
 
     const fetchAllData = async () => {
         try {
@@ -686,8 +743,17 @@ const FileManager = () => {
                                 ))}
 
                                 {/* Files List */}
-                                {files.map((file) => (
-                                    <tr key={`file-${file.id}`}>
+                                {files.map((file) => {
+                                    const ext = getFileExt(file)
+                                    const typeBadge = getFileTypeBadge(file)
+                                    return (
+                                    <tr
+                                        key={`file-${file.id}`}
+                                        className="folder-table-row"
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={() => handleOpenViewer(file)}
+                                        title="Click to preview file"
+                                    >
                                         <td>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                                 <div
@@ -703,7 +769,7 @@ const FileManager = () => {
                                                         flexShrink: 0,
                                                     }}
                                                 >
-                                                    {getFileIcon(file.file_type)}
+                                                    {getFileIcon(file.file_type, ext)}
                                                 </div>
                                                 <div>
                                                     <strong
@@ -716,30 +782,34 @@ const FileManager = () => {
                                                         {file.name}
                                                     </strong>
                                                     <small className="t-3">
-                                                        {file.extension?.toUpperCase() || 'FILE'} · {file.notes || 'No description'}
+                                                        {file.notes || file.original_name || 'No description'}
                                                     </small>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td>
-                                            {file.folder ? (
-                                                <button
-                                                    type="button"
-                                                    className="badge"
-                                                    style={{
-                                                        backgroundColor: 'var(--surface-2)',
-                                                        borderColor: file.folder.color || 'var(--surface-3)',
-                                                        cursor: 'pointer',
-                                                    }}
-                                                    onClick={() => setCurrentFolderId(file.folder.id)}
-                                                    title={`Go to ${file.folder.name}`}
-                                                >
-                                                    <PiFolderFill style={{ width: '0.75rem', height: '0.75rem', marginRight: '3px' }} />
-                                                    {file.folder.name}
-                                                </button>
-                                            ) : (
-                                                <span className="t-3 t-xs">Root</span>
-                                            )}
+                                        <td onClick={(e) => e.stopPropagation()}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                                                <span className={`badge ${typeBadge.cls}`} style={{ fontSize: '0.74rem' }}>
+                                                    {typeBadge.label}
+                                                </span>
+                                                {file.folder && (
+                                                    <button
+                                                        type="button"
+                                                        className="badge"
+                                                        style={{
+                                                            backgroundColor: 'var(--surface-2)',
+                                                            borderColor: file.folder.color || 'var(--surface-3)',
+                                                            cursor: 'pointer',
+                                                            fontSize: '0.72rem',
+                                                        }}
+                                                        onClick={() => setCurrentFolderId(file.folder.id)}
+                                                        title={`Go to ${file.folder.name}`}
+                                                    >
+                                                        <PiFolderFill style={{ width: '0.72rem', height: '0.72rem', marginRight: '3px' }} />
+                                                        {file.folder.name}
+                                                    </button>
+                                                )}
+                                            </div>
                                         </td>
                                         <td>
                                             <div>
@@ -759,8 +829,16 @@ const FileManager = () => {
                                                   })
                                                 : '—'}
                                         </td>
-                                        <td className="ta-r">
+                                        <td className="ta-r" onClick={(e) => e.stopPropagation()}>
                                             <div className="row gap-1" style={{ justifyContent: 'flex-end' }}>
+                                                <button
+                                                    type="button"
+                                                    className="icon-btn icon-btn--sm"
+                                                    title="View File / Document"
+                                                    onClick={() => handleOpenViewer(file)}
+                                                >
+                                                    <PiEyeBold style={{ width: '1rem', height: '1rem' }} />
+                                                </button>
                                                 <a
                                                     href={file.url}
                                                     target="_blank"
@@ -1091,15 +1169,172 @@ const FileManager = () => {
                                 />
                             </div>
 
-                            <div className="form-actions mt-4">
-                                <button type="button" className="btn" onClick={() => setEditFileDialogOpen(false)}>
-                                    Cancel
-                                </button>
-                                <button type="submit" className="btn btn--primary">
-                                    Update Details
-                                </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn--sm"
+                                        onClick={() => {
+                                            setEditFileDialogOpen(false)
+                                        }}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button type="submit" className="btn btn--primary">
+                                        Update Details
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+            {/* Built-in Document & File Viewer Modal */}
+            {viewerFile && (
+                <div
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) setViewerFile(null)
+                    }}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 110,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                >
+                    <div
+                        className="modal modal--wide"
+                        style={{
+                            display: 'block',
+                            margin: 0,
+                            width: 'min(62rem, 96vw)',
+                            maxHeight: '92vh',
+                            overflowY: 'auto',
+                        }}
+                    >
+                        <div style={{ padding: 'var(--s-5)' }}>
+                            <div className="row between mb-4 pb-3" style={{ borderBottom: '1px solid var(--surface-3)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                                    {getFileIcon(viewerFile.file_type, getFileExt(viewerFile))}
+                                    <div style={{ minWidth: 0 }}>
+                                        <h2 className="card-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            {viewerFile.name}
+                                        </h2>
+                                        <div className="row gap-2 mt-1">
+                                            <span className={`badge ${getFileTypeBadge(viewerFile).cls}`}>
+                                                {getFileTypeBadge(viewerFile).label}
+                                            </span>
+                                            <span className="t-xs t-3 mono">{viewerFile.size_formatted}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="row gap-2">
+                                    <a
+                                        href={viewerFile.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        download
+                                        className="btn btn--sm"
+                                    >
+                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download"/></svg>
+                                        Download
+                                    </a>
+                                    <button
+                                        type="button"
+                                        className="icon-btn icon-btn--sm"
+                                        onClick={() => setViewerFile(null)}
+                                        title="Close (Esc)"
+                                    >
+                                        <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                    </button>
+                                </div>
                             </div>
-                        </form>
+
+                            {(() => {
+                                const ext = getFileExt(viewerFile)
+                                if (viewerLoading) {
+                                    return (
+                                        <div style={{ padding: '3rem', textAlign: 'center' }}>
+                                            <div className="spinner" style={{ margin: '0 auto 0.75rem' }} />
+                                            <p className="t-sm t-3">Loading document preview…</p>
+                                        </div>
+                                    )
+                                }
+                                if (ext === 'pdf') {
+                                    return (
+                                        <iframe
+                                            src={viewerFile.url}
+                                            title={viewerFile.name}
+                                            style={{
+                                                width: '100%',
+                                                height: '72vh',
+                                                border: '1px solid var(--surface-3)',
+                                                borderRadius: 'var(--r-sm, 8px)',
+                                                backgroundColor: '#ffffff',
+                                            }}
+                                        />
+                                    )
+                                }
+                                if (viewerFile.file_type === 'image' || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) {
+                                    return (
+                                        <div style={{ textAlign: 'center', padding: '1rem', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
+                                            <img
+                                                src={viewerFile.url}
+                                                alt={viewerFile.name}
+                                                style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: '8px', margin: '0 auto' }}
+                                            />
+                                        </div>
+                                    )
+                                }
+                                if (['html', 'htm'].includes(ext) && viewerContent) {
+                                    return (
+                                        <div
+                                            className="document-prose"
+                                            style={{ padding: '0.5rem 0.25rem' }}
+                                            dangerouslySetInnerHTML={{ __html: viewerContent }}
+                                        />
+                                    )
+                                }
+                                if (viewerContent) {
+                                    return (
+                                        <pre
+                                            style={{
+                                                padding: '1rem',
+                                                borderRadius: 'var(--r-sm, 8px)',
+                                                backgroundColor: 'var(--surface-2)',
+                                                border: '1px solid var(--surface-3)',
+                                                overflowX: 'auto',
+                                                maxHeight: '70vh',
+                                                fontSize: '0.84rem',
+                                                lineHeight: 1.55,
+                                                fontFamily: 'var(--font-mono)',
+                                                whiteSpace: 'pre-wrap',
+                                                wordBreak: 'break-word',
+                                            }}
+                                        >
+                                            {viewerContent}
+                                        </pre>
+                                    )
+                                }
+                                return (
+                                    <div style={{ padding: '3rem', textAlign: 'center', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
+                                        <p className="t-sm t-2 mb-3">
+                                            Preview is not available for <strong>.{ext || 'binary'}</strong> files.
+                                        </p>
+                                        <a
+                                            href={viewerFile.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            download
+                                            className="btn btn--primary"
+                                        >
+                                            Download File
+                                        </a>
+                                    </div>
+                                )
+                            })()}
+                        </div>
                     </div>
                 </div>
             )}

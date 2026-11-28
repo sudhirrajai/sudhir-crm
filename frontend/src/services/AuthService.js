@@ -47,3 +47,18 @@ export async function apiChangePassword(data) {
         data,
     })
 }
+
+export async function apiGetProfile() {
+    return ApiService.fetchDataWithAxios({
+        url: endpointConfig.profile,
+        method: 'get',
+    })
+}
+
+export async function apiUpdateProfile(data) {
+    return ApiService.fetchDataWithAxios({
+        url: endpointConfig.profile,
+        method: 'post',
+        data,
+    })
+}

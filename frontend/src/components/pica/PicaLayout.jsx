@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router'
 import PicaSprite from './PicaSprite'
 import { apiGetDashboard } from '@/services/CrmService'
 import useAuth from '@/auth/useAuth'
-import { apiChangePassword } from '@/services/AuthService'
+import { apiChangePassword, apiGetProfile, apiUpdateProfile } from '@/services/AuthService'
 
 const PicaLayout = ({ children }) => {
     const location = useLocation()
@@ -42,6 +42,66 @@ const PicaLayout = ({ children }) => {
     const [cpLoading, setCpLoading] = useState(false)
     const [cpError, setCpError] = useState('')
     const [cpSuccess, setCpSuccess] = useState('')
+
+    // User Profile State & Modal
+    const [profileModalOpen, setProfileModalOpen] = useState(false)
+    const [profileData, setProfileData] = useState({
+        name: user?.name || 'Admin',
+        email: user?.email || 'admin@crm.local',
+        studio_name: 'Freelancer Studio',
+        job_title: 'Lead Engineer',
+        phone: '',
+        location: '',
+    })
+    const [profileSaving, setProfileSaving] = useState(false)
+    const [profileMsg, setProfileMsg] = useState('')
+    const [profileErr, setProfileErr] = useState('')
+
+    useEffect(() => {
+        apiGetProfile()
+            .then((res) => {
+                if (res?.user || res?.profile) {
+                    setProfileData({
+                        name: res.user?.name || user?.name || 'Admin',
+                        email: res.user?.email || user?.email || 'admin@crm.local',
+                        studio_name: res.profile?.studio_name || 'Freelancer Studio',
+                        job_title: res.profile?.job_title || 'Lead Engineer',
+                        phone: res.profile?.phone || '',
+                        location: res.profile?.location || '',
+                    })
+                }
+            })
+            .catch(() => {})
+    }, [])
+
+    const handleSaveProfile = async (e) => {
+        e.preventDefault()
+        setProfileSaving(true)
+        setProfileMsg('')
+        setProfileErr('')
+        try {
+            const res = await apiUpdateProfile(profileData)
+            if (res?.user || res?.profile) {
+                setProfileData({
+                    name: res.user?.name || profileData.name,
+                    email: res.user?.email || profileData.email,
+                    studio_name: res.profile?.studio_name || profileData.studio_name,
+                    job_title: res.profile?.job_title || profileData.job_title,
+                    phone: res.profile?.phone || '',
+                    location: res.profile?.location || '',
+                })
+            }
+            setProfileMsg(res?.message || 'Profile updated!')
+            setTimeout(() => {
+                setProfileModalOpen(false)
+                setProfileMsg('')
+            }, 1200)
+        } catch (err) {
+            setProfileErr(err?.response?.data?.message || err?.message || 'Failed to update profile')
+        } finally {
+            setProfileSaving(false)
+        }
+    }
 
     const handleChangePasswordSubmit = async (e) => {
         e.preventDefault()
@@ -487,17 +547,31 @@ const PicaLayout = ({ children }) => {
                                     onClick={() => { setMeMenuOpen(!meMenuOpen); setNotesMenuOpen(false); }}
                                     aria-expanded={meMenuOpen}
                                 >
-                                    <span className="avatar avatar--ink">FL</span>
+                                    <span className="avatar avatar--ink">
+                                        {(profileData.name || 'FL').substring(0, 2).toUpperCase()}
+                                    </span>
                                     <span className="who">
-                                        Freelancer Studio
-                                        <small>Lead Engineer</small>
+                                        {profileData.name || profileData.studio_name}
+                                        <small>{profileData.job_title || 'Lead Engineer'}</small>
                                     </span>
                                 </button>
                                 <div className={`menu ${meMenuOpen ? 'is-open' : ''}`}>
                                     <div className="menu-head">
-                                        <strong>{user?.name || 'Freelancer Studio'}</strong>
-                                        <small>{user?.email || 'admin@crm.local'}</small>
+                                        <strong>{profileData.name || user?.name || 'Freelancer Studio'}</strong>
+                                        <small>{profileData.email || user?.email || 'admin@crm.local'}</small>
                                     </div>
+                                    <button
+                                        type="button"
+                                        className="btn btn--plain"
+                                        style={{ width: '100%', justifyContent: 'flex-start', padding: 'var(--s-2) var(--s-3)', fontSize: 'var(--t-sm)', border: 'none' }}
+                                        onClick={() => {
+                                            setMeMenuOpen(false)
+                                            setProfileModalOpen(true)
+                                        }}
+                                    >
+                                        <svg className="icon" aria-hidden="true"><use href="#i-users"/></svg>
+                                        My Profile
+                                    </button>
                                     <NavLink to="/dashboard-crm" onClick={() => setMeMenuOpen(false)}>
                                         <svg className="icon" aria-hidden="true"><use href="#i-overview"/></svg> CRM Dashboard
                                     </NavLink>
@@ -731,6 +805,127 @@ const PicaLayout = ({ children }) => {
                                     disabled={cpLoading}
                                 >
                                     {cpLoading ? 'Saving…' : 'Update password'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* User Profile Modal */}
+            {profileModalOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 110,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                    onClick={() => setProfileModalOpen(false)}
+                >
+                    <div
+                        className="modal"
+                        style={{ display: 'block', margin: 0, width: 'min(30rem, 100%)' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <form onSubmit={handleSaveProfile}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>User Profile</h2>
+                                    <p>Manage your account details and studio identity.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setProfileModalOpen(false)}
+                                >
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
+                                </button>
+                            </div>
+
+                            <div className="modal-body stack gap-4">
+                                {profileErr && (
+                                    <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--r-sm)', backgroundColor: 'rgba(239,68,68,0.1)', color: '#ef4444', fontSize: 'var(--t-sm)' }}>
+                                        {profileErr}
+                                    </div>
+                                )}
+                                {profileMsg && (
+                                    <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--r-sm)', backgroundColor: 'rgba(16,185,129,0.1)', color: '#10b981', fontSize: 'var(--t-sm)' }}>
+                                        {profileMsg}
+                                    </div>
+                                )}
+
+                                <div className="form-grid">
+                                    <div className="field">
+                                        <label className="label">Full Name *</label>
+                                        <input
+                                            type="text"
+                                            required
+                                            className="control"
+                                            value={profileData.name}
+                                            onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field">
+                                        <label className="label">Email Address *</label>
+                                        <input
+                                            type="email"
+                                            required
+                                            className="control"
+                                            value={profileData.email}
+                                            onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field">
+                                        <label className="label">Studio / Company Name</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            value={profileData.studio_name}
+                                            onChange={(e) => setProfileData({ ...profileData, studio_name: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field">
+                                        <label className="label">Job Title / Role</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            value={profileData.job_title}
+                                            onChange={(e) => setProfileData({ ...profileData, job_title: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field">
+                                        <label className="label">Phone</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            placeholder="+91 ..."
+                                            value={profileData.phone}
+                                            onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field">
+                                        <label className="label">Location</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            placeholder="City, Country"
+                                            value={profileData.location}
+                                            onChange={(e) => setProfileData({ ...profileData, location: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="modal-foot">
+                                <button type="button" className="btn" onClick={() => setProfileModalOpen(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={profileSaving}>
+                                    {profileSaving ? 'Saving…' : 'Save Profile'}
                                 </button>
                             </div>
                         </form>

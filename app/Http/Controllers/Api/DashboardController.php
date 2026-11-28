@@ -18,26 +18,32 @@ class DashboardController extends Controller
         // 0. Base Currency & Currency rates map
         $baseCurrency = Currency::where('is_default', true)->first() ?: Currency::first();
         $currencies = Currency::all()->keyBy('code');
+        $baseRate = ($baseCurrency && (float)$baseCurrency->exchange_rate > 0) ? (float)$baseCurrency->exchange_rate : 1.0;
+
+        $toBase = function ($amount, $currencyCode) use ($currencies, $baseRate) {
+            $curr = $currencies->get($currencyCode);
+            $rate = $curr ? (float)$curr->exchange_rate : 1.0;
+            return ((float)$amount * $rate) / $baseRate;
+        };
 
         // 1. Projects metrics
-        $ongoingProjects = Project::whereIn('status', ['in_progress', 'review'])->count();
+        $ongoingProjects = Project::whereIn('status', ['in_progress', 'review', 'planning'])->count();
         $completedProjects = Project::where('status', 'completed')->count();
         $upcomingProjects = Project::whereIn('status', ['not_started', 'on_hold'])->count();
 
         // 2. Real Multi-Currency Revenue & Outstanding from Invoices
         $paidInvoices = Invoice::where('status', 'paid')->get();
         $pendingInvoices = Invoice::whereIn('status', ['sent', 'overdue'])->get();
+        $allInvoices = Invoice::where('status', '!=', 'cancelled')->get();
 
         $revenueByCurrency = Invoice::where('status', 'paid')
             ->select('currency_code', 'currency_symbol', DB::raw('SUM(total) as total_amount'))
             ->groupBy('currency_code', 'currency_symbol')
             ->get()
-            ->map(function ($row) use ($currencies, $baseCurrency) {
-                $curr = $currencies->get($row->currency_code);
-                $rate = $curr ? (float)$curr->exchange_rate : 1.0;
-                $row->base_amount = round($row->total_amount * $rate, 2);
-                $row->base_currency = $baseCurrency->code;
-                $row->base_symbol = $baseCurrency->symbol;
+            ->map(function ($row) use ($toBase, $baseCurrency) {
+                $row->base_amount = round($toBase($row->total_amount, $row->currency_code), 2);
+                $row->base_currency = $baseCurrency?->code ?? 'INR';
+                $row->base_symbol = $baseCurrency?->symbol ?? '₹';
                 return $row;
             });
 
@@ -45,31 +51,38 @@ class DashboardController extends Controller
             ->select('currency_code', 'currency_symbol', DB::raw('SUM(total) as total_amount'))
             ->groupBy('currency_code', 'currency_symbol')
             ->get()
-            ->map(function ($row) use ($currencies, $baseCurrency) {
-                $curr = $currencies->get($row->currency_code);
-                $rate = $curr ? (float)$curr->exchange_rate : 1.0;
-                $row->base_amount = round($row->total_amount * $rate, 2);
-                $row->base_currency = $baseCurrency->code;
-                $row->base_symbol = $baseCurrency->symbol;
+            ->map(function ($row) use ($toBase, $baseCurrency) {
+                $row->base_amount = round($toBase($row->total_amount, $row->currency_code), 2);
+                $row->base_currency = $baseCurrency?->code ?? 'INR';
+                $row->base_symbol = $baseCurrency?->symbol ?? '₹';
                 return $row;
             });
 
-        $totalRevenueBase = $paidInvoices->sum(function ($inv) use ($currencies) {
-            $curr = $currencies->get($inv->currency_code);
-            $rate = $curr ? (float)$curr->exchange_rate : 1.0;
-            return (float)$inv->total * $rate;
-        });
+        $totalRevenueBase = $paidInvoices->sum(fn ($inv) => $toBase($inv->total, $inv->currency_code));
+        $totalOutstandingBase = $pendingInvoices->sum(fn ($inv) => $toBase($inv->total, $inv->currency_code));
+        $totalInvoicedBase = $allInvoices->sum(fn ($inv) => $toBase($inv->total, $inv->currency_code));
 
-        $totalOutstandingBase = $pendingInvoices->sum(function ($inv) use ($currencies) {
-            $curr = $currencies->get($inv->currency_code);
-            $rate = $curr ? (float)$curr->exchange_rate : 1.0;
-            return (float)$inv->total * $rate;
-        });
+        // 3. Pipeline Deals by Stage (converted to base currency)
+        $allDeals = Deal::all();
+        $dealsByStage = $allDeals->groupBy('stage')->map(function ($group, $stage) use ($toBase) {
+            return [
+                'stage' => $stage,
+                'count' => $group->count(),
+                'total_value' => round($group->sum('value'), 2),
+                'total_value_base' => round($group->sum(fn ($d) => $toBase($d->value, $d->currency_code)), 2),
+            ];
+        })->values();
 
-        // 3. Pipeline Deals by Stage
-        $dealsByStage = Deal::select('stage', DB::raw('COUNT(*) as count'), DB::raw('SUM(value) as total_value'))
-            ->groupBy('stage')
-            ->get();
+        $pipelineTotalBase = $allDeals->where('stage', '!=', 'lost')->sum(fn ($d) => $toBase($d->value, $d->currency_code));
+        $wonDealsBase = $allDeals->where('stage', 'won')->sum(fn ($d) => $toBase($d->value, $d->currency_code));
+
+        $allProjectsList = Project::all();
+        $projectsContractValueBase = $allProjectsList->sum(function ($p) use ($toBase) {
+            $amt = $p->billing_type === 'hourly'
+                ? ((float)$p->rate * (float)($p->total_hours_logged ?? 0))
+                : (float)($p->budget ?? 0);
+            return $toBase($amt, $p->currency_code);
+        });
 
         // 4. Current Tasks / Deliverables from actual Projects
         $projects = Project::with('client:id,name,company_name,currency_code')
@@ -182,6 +195,12 @@ class DashboardController extends Controller
             'base_currency' => $baseCurrency,
             'total_revenue_base' => round($totalRevenueBase, 2),
             'total_outstanding_base' => round($totalOutstandingBase, 2),
+            'total_invoiced' => round($totalInvoicedBase, 2),
+            'total_paid' => round($totalRevenueBase, 2),
+            'total_pending' => round($totalOutstandingBase, 2),
+            'pipeline_total_base' => round($pipelineTotalBase, 2),
+            'won_deals_base' => round($wonDealsBase, 2),
+            'projects_contract_value_base' => round($projectsContractValueBase, 2),
             'projectOverview' => [
                 'ongoingProject' => $ongoingProjects,
                 'projectCompleted' => $completedProjects,
