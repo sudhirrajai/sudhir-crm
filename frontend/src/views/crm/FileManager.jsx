@@ -326,12 +326,22 @@ const FileManager = () => {
                             </p>
                         </div>
                     </div>
-                    <div className="stacked-bar" role="img">
-                        <span style={{ '--v': '45%', '--c': 'var(--chart-ink)' }}></span>
-                        <span style={{ '--v': '25%', '--c': 'var(--blue)' }}></span>
-                        <span style={{ '--v': '15%', '--c': 'var(--pink)' }}></span>
-                        <span style={{ '--v': '15%', '--c': 'var(--chart-mid)' }}></span>
-                    </div>
+                    {(() => {
+                        const docC = Number(metrics?.doc_count || 0)
+                        const imgC = Number(metrics?.image_count || 0)
+                        const codeC = Number(metrics?.code_count || 0)
+                        const archC = Number(metrics?.archive_count || 0)
+                        const totalC = docC + imgC + codeC + archC
+                        const pct = (c) => (totalC > 0 ? `${Math.round((c / totalC) * 100)}%` : '0%')
+                        return (
+                            <div className="stacked-bar" role="img">
+                                {docC > 0 && <span style={{ '--v': pct(docC), '--c': 'var(--chart-ink)' }}></span>}
+                                {imgC > 0 && <span style={{ '--v': pct(imgC), '--c': 'var(--blue)' }}></span>}
+                                {codeC > 0 && <span style={{ '--v': pct(codeC), '--c': 'var(--pink)' }}></span>}
+                                {archC > 0 && <span style={{ '--v': pct(archC), '--c': 'var(--chart-mid)' }}></span>}
+                            </div>
+                        )
+                    })()}
                     <ul className="legend mt-4">
                         <li><span className="mark c-ink"></span>Documents ({metrics?.doc_count || 0})</li>
                         <li><span className="mark c-blue"></span>Images &amp; Mockups ({metrics?.image_count || 0})</li>

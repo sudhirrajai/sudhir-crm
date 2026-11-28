@@ -419,8 +419,8 @@ const PicaLayout = ({ children }) => {
 
                     <div className="sidebar-foot">
                         <strong className="t-sm">Studio Storage</strong>
-                        <p>{dashStats?.storage_used || '4.2 MB of 10 GB used'}</p>
-                        <div className="bar bar--sm mt-3" style={{ '--v': '12%', '--c': 'var(--chart-ink)' }}>
+                        <p>{dashStats?.storage_used || '0 B of 10 GB used'}</p>
+                        <div className="bar bar--sm mt-3" style={{ '--v': `${dashStats?.storage_percent ?? 0}%`, '--c': 'var(--chart-ink)' }}>
                             <span></span>
                         </div>
                     </div>
@@ -522,20 +522,28 @@ const PicaLayout = ({ children }) => {
                                 <div className={`menu menu--wide ${notesMenuOpen ? 'is-open' : ''}`}>
                                     <div className="menu-head">
                                         <strong>Studio Activity</strong>
-                                        <small>Live updates</small>
+                                        <small>{(dashStats?.recentActivity || []).length} recent</small>
                                     </div>
-                                    <div className="menu-note">
-                                        <span className="mark c-yellow" />
-                                        <span>Multi-currency INR engine active<time>Just now</time></span>
-                                    </div>
-                                    <div className="menu-note">
-                                        <span className="mark c-blue" />
-                                        <span>Hourly billing tracker ready<time>Live</time></span>
-                                    </div>
-                                    <div className="menu-note">
-                                        <span className="mark c-pink" />
-                                        <span>VPS recurring subscriptions monitored<time>Online</time></span>
-                                    </div>
+                                    {(dashStats?.recentActivity || []).length === 0 ? (
+                                        <div className="menu-note">
+                                            <span className="mark c-soft" />
+                                            <span>No recent studio activity yet<time>—</time></span>
+                                        </div>
+                                    ) : (
+                                        (dashStats?.recentActivity || []).slice(0, 4).map((act, idx) => (
+                                            <div key={idx} className="menu-note">
+                                                <span className={`mark ${act.status === 0 ? 'c-yellow' : 'c-blue'}`} />
+                                                <span>
+                                                    {act.comment}
+                                                    <time>
+                                                        {act.dateTime
+                                                            ? new Date(act.dateTime * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+                                                            : 'Recent'}
+                                                    </time>
+                                                </span>
+                                            </div>
+                                        ))
+                                    )}
                                 </div>
                             </div>
 

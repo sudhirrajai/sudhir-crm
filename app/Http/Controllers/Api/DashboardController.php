@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\CrmFile;
 use App\Models\Currency;
 use App\Models\Deal;
 use App\Models\Invoice;
@@ -191,8 +192,28 @@ class DashboardController extends Controller
             ->groupBy('currency_code')
             ->get();
 
+        // Storage calculation (10 GB quota)
+        $storageBytes = (int) CrmFile::sum('file_size');
+        $quotaBytes = 10 * 1024 * 1024 * 1024;
+        if ($storageBytes >= 1024 * 1024 * 1024) {
+            $storageText = round($storageBytes / (1024 * 1024 * 1024), 2) . ' GB of 10 GB used';
+        } elseif ($storageBytes >= 1024 * 1024) {
+            $storageText = round($storageBytes / (1024 * 1024), 2) . ' MB of 10 GB used';
+        } elseif ($storageBytes >= 1024) {
+            $storageText = round($storageBytes / 1024, 1) . ' KB of 10 GB used';
+        } else {
+            $storageText = $storageBytes . ' B of 10 GB used';
+        }
+        $storagePercent = $storageBytes > 0 ? max(1, min(100, round(($storageBytes / $quotaBytes) * 100, 1))) : 0;
+
         return response()->json([
             'base_currency' => $baseCurrency,
+            'storage_used' => $storageText,
+            'storage_percent' => $storagePercent,
+            'invoices_count' => Invoice::count(),
+            'active_deals_count' => Deal::whereNotIn('stage', ['won', 'lost'])->count(),
+            'clients_count' => Client::count(),
+            'projects_count' => Project::count(),
             'total_revenue_base' => round($totalRevenueBase, 2),
             'total_outstanding_base' => round($totalOutstandingBase, 2),
             'total_invoiced' => round($totalInvoicedBase, 2),
