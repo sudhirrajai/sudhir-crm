@@ -876,7 +876,8 @@ const FileManager = () => {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                    )
+                                })}
                             </tbody>
                         </table>
                     </div>
@@ -1169,19 +1170,18 @@ const FileManager = () => {
                                 />
                             </div>
 
-                                    <button
-                                        type="button"
-                                        className="btn btn--sm"
-                                        onClick={() => {
-                                            setEditFileDialogOpen(false)
-                                        }}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button type="submit" className="btn btn--primary">
-                                        Update Details
-                                    </button>
-                                </div>
+                            <div className="form-actions mt-4">
+                                <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() => setEditFileDialogOpen(false)}
+                                >
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary">
+                                    Update Details
+                                </button>
+                            </div>
                             </form>
                         </div>
                     </div>
