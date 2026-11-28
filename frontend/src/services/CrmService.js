@@ -169,6 +169,20 @@ export async function apiGetInvoice(id) {
     })
 }
 
+export async function apiShareInvoice(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/invoices/${id}/share`,
+        method: 'post',
+    })
+}
+
+export async function apiGetPublicInvoice(token) {
+    return ApiService.fetchDataWithAxios({
+        url: `/public/invoices/${token}`,
+        method: 'get',
+    })
+}
+
 export async function apiCreateInvoice(data) {
     return ApiService.fetchDataWithAxios({
         url: '/invoices',

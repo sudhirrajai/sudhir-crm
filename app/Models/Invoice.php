@@ -29,6 +29,7 @@ class Invoice extends Model
         'payment_method',
         'paid_at',
         'notes',
+        'share_token',
     ];
 
     protected function casts(): array

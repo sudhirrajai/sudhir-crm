@@ -408,10 +408,15 @@ html.dark .page {
         padding: var(--s-4) !important;
     }
 
+    .doc .table-scroll {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
     .doc .doc-head {
         flex-direction: column !important;
         align-items: flex-start !important;
-        gap: var(--s-4) !important;
+        gap: var(--s-3) !important;
     }
 
     .doc .doc-head .ta-r {
@@ -422,7 +427,7 @@ html.dark .page {
 
     .doc .doc-parties {
         grid-template-columns: minmax(0, 1fr) !important;
-        gap: var(--s-4) !important;
+        gap: var(--s-3) !important;
     }
 
     .doc .totals {
@@ -444,6 +449,12 @@ html.dark .page {
     .doc-modal-overlay .no-print.row.between {
         flex-wrap: wrap;
         gap: var(--s-2);
+        padding: var(--s-3) var(--s-4) !important;
+    }
+
+    .doc-modal-overlay .no-print .row.gap-2 {
+        flex-wrap: wrap;
+        width: 100%;
     }
 
     .modal {

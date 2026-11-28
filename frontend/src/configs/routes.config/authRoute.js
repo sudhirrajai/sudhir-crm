@@ -31,6 +31,12 @@ const authRoute = [
         component: lazy(() => import('@/views/auth/SignIn')),
         authority: [],
     },
+    {
+        key: 'sharedInvoice',
+        path: `/shared/invoice/:token`,
+        component: lazy(() => import('@/views/crm/SharedInvoice')),
+        authority: [],
+    },
 ]
 
 export default authRoute

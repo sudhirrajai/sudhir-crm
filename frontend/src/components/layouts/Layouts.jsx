@@ -13,6 +13,7 @@ const Layout = ({ children }) => {
     const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
     const isAuthRoute =
         AUTH_PATHS.includes(normalizedPath) ||
+        normalizedPath.startsWith('/shared/') ||
         authRoute.some((route) => route.path === normalizedPath)
 
     useEffect(() => {

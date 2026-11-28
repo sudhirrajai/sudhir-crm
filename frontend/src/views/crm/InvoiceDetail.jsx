@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
-import { apiGetInvoice, apiGetCurrencies, apiMarkInvoicePaid } from '@/services/CrmService'
+import { apiGetInvoice, apiGetCurrencies, apiMarkInvoicePaid, apiShareInvoice } from '@/services/CrmService'
+import { PiShareNetworkBold, PiCheckBold } from 'react-icons/pi'
 
 const CURRENCY_SYMBOLS = {
     USD: '$',
@@ -32,6 +33,24 @@ const InvoiceDetail = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
     const [markingPaid, setMarkingPaid] = useState(false)
+    const [shareCopied, setShareCopied] = useState(false)
+
+    const handleShare = async () => {
+        if (!invoice) return
+        try {
+            const res = await apiShareInvoice(invoice.id)
+            const shareUrl = `${window.location.origin}${res.share_path}`
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(shareUrl)
+            } else {
+                window.prompt('Copy shareable invoice link:', shareUrl)
+            }
+            setShareCopied(true)
+            setTimeout(() => setShareCopied(false), 2500)
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Failed to generate share link')
+        }
+    }
 
     const fetchInvoiceData = async () => {
         try {
@@ -128,6 +147,10 @@ const InvoiceDetail = () => {
                         <svg className="icon" aria-hidden="true" style={{ transform: 'rotate(90deg)' }}><use href="#i-chevron-down"/></svg>
                         All invoices
                     </button>
+                    <button type="button" className="btn" onClick={handleShare} title="Copy Public Share Link">
+                        {shareCopied ? <PiCheckBold style={{ color: '#10B981' }} /> : <PiShareNetworkBold />}
+                        {shareCopied ? 'Link Copied!' : 'Share Link'}
+                    </button>
                     <button type="button" className="btn" onClick={handlePrint} title="Print Invoice">
                         <svg className="icon" aria-hidden="true"><use href="#i-printer"/></svg>
                         Print
@@ -203,7 +226,7 @@ const InvoiceDetail = () => {
 
                 {/* Line Items Table */}
                 <div className="table-scroll">
-                    <table className="table">
+                    <table className="table" data-cards>
                         <thead>
                             <tr>
                                 <th scope="col">Description</th>
@@ -225,12 +248,12 @@ const InvoiceDetail = () => {
                                   ]
                             ).map((item, idx) => (
                                 <tr key={idx}>
-                                    <td>
+                                    <td data-cell="primary">
                                         <strong>{item.description}</strong>
                                     </td>
-                                    <td className="num">{Number(item.quantity).toFixed(2)}</td>
-                                    <td className="num">{currencySymbol}{Number(item.unit_price).toFixed(2)}</td>
-                                    <td className="num fw-6">{currencySymbol}{Number(item.total).toFixed(2)}</td>
+                                    <td className="num" data-label="Qty">{Number(item.quantity).toFixed(2)}</td>
+                                    <td className="num" data-label="Rate">{currencySymbol}{Number(item.unit_price).toFixed(2)}</td>
+                                    <td className="num fw-6" data-label="Amount">{currencySymbol}{Number(item.total).toFixed(2)}</td>
                                 </tr>
                             ))}
                         </tbody>

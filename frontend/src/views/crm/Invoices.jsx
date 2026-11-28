@@ -9,7 +9,9 @@ import {
     apiCreateInvoice,
     apiDeleteInvoice,
     apiMarkInvoicePaid,
+    apiShareInvoice,
 } from '@/services/CrmService'
+import { PiShareNetworkBold, PiCheckBold } from 'react-icons/pi'
 
 const INVOICE_STATUSES = [
     { key: 'ALL', label: 'All Statuses' },
@@ -88,6 +90,23 @@ const Invoices = () => {
 
     // Modal state for View/Print Invoice
     const [previewInvoice, setPreviewInvoice] = useState(null)
+    const [copiedShareId, setCopiedShareId] = useState(null)
+
+    const handleShareInvoice = async (inv) => {
+        try {
+            const res = await apiShareInvoice(inv.id)
+            const shareUrl = `${window.location.origin}${res.share_path}`
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(shareUrl)
+            } else {
+                window.prompt('Copy shareable invoice link:', shareUrl)
+            }
+            setCopiedShareId(inv.id)
+            setTimeout(() => setCopiedShareId(null), 2500)
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Failed to generate share link')
+        }
+    }
 
     const fetchAll = async () => {
         try {
@@ -1025,6 +1044,15 @@ const Invoices = () => {
                                 <button
                                     type="button"
                                     className="btn btn--sm"
+                                    onClick={() => handleShareInvoice(previewInvoice)}
+                                    title="Copy public shareable link"
+                                >
+                                    {copiedShareId === previewInvoice.id ? <PiCheckBold style={{ color: '#10B981' }} /> : <PiShareNetworkBold />}
+                                    {copiedShareId === previewInvoice.id ? 'Link Copied!' : 'Share Link'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn--sm"
                                     onClick={() => navigate(`/invoice/${previewInvoice.id}`)}
                                 >
                                     Open Full Page
@@ -1115,7 +1143,7 @@ const Invoices = () => {
                             </div>
 
                             <div className="table-scroll">
-                                <table className="table">
+                                <table className="table" data-cards>
                                     <thead>
                                         <tr>
                                             <th scope="col">Description</th>
@@ -1137,14 +1165,14 @@ const Invoices = () => {
                                               ]
                                         ).map((item, idx) => (
                                             <tr key={idx}>
-                                                <td>
+                                                <td data-cell="primary">
                                                     <strong>{item.description}</strong>
                                                 </td>
-                                                <td className="num">{Number(item.quantity).toFixed(2)}</td>
-                                                <td className="num">
+                                                <td className="num" data-label="Qty">{Number(item.quantity).toFixed(2)}</td>
+                                                <td className="num" data-label="Rate">
                                                     {previewInvoice.currency_symbol || '$'}{Number(item.unit_price).toFixed(2)}
                                                 </td>
-                                                <td className="num fw-6">
+                                                <td className="num fw-6" data-label="Amount">
                                                     {previewInvoice.currency_symbol || '$'}{Number(item.total).toFixed(2)}
                                                 </td>
                                             </tr>

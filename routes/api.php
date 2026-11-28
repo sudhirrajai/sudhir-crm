@@ -44,6 +44,8 @@ Route::apiResource('deals', DealController::class);
 // Invoices
 Route::apiResource('invoices', InvoiceController::class);
 Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markAsPaid']);
+Route::post('/invoices/{invoice}/share', [InvoiceController::class, 'share']);
+Route::get('/public/invoices/{token}', [InvoiceController::class, 'publicShow']);
 
 // VPS, Hosting Subscriptions & Server Margin Tracker
 Route::apiResource('servers', ServerController::class);

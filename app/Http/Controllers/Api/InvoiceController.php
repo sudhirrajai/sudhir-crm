@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CrmSetting;
 use App\Models\Invoice;
 use App\Models\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class InvoiceController extends Controller
 {
@@ -210,5 +212,41 @@ class InvoiceController extends Controller
     {
         $invoice->delete();
         return response()->json(['message' => 'Invoice deleted successfully']);
+    }
+
+    public function share(Invoice $invoice): JsonResponse
+    {
+        if (empty($invoice->share_token)) {
+            $invoice->share_token = Str::random(32);
+            $invoice->save();
+        }
+
+        return response()->json([
+            'share_token' => $invoice->share_token,
+            'share_path' => '/shared/invoice/' . $invoice->share_token,
+        ]);
+    }
+
+    public function publicShow(string $token): JsonResponse
+    {
+        $invoice = Invoice::with([
+            'client:id,name,company_name,email,address,currency_code',
+            'project:id,name',
+            'items',
+        ])->where('share_token', $token)->first();
+
+        if (!$invoice) {
+            return response()->json(['message' => 'Shared invoice not found or link expired.'], 404);
+        }
+
+        $data = $invoice->toArray();
+        $data['studio'] = [
+            'name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
+            'job_title' => CrmSetting::get('profile_job_title', 'Full-Stack Cloud & Software Architecture'),
+            'phone' => CrmSetting::get('profile_phone', ''),
+            'location' => CrmSetting::get('profile_location', ''),
+        ];
+
+        return response()->json($data);
     }
 }
