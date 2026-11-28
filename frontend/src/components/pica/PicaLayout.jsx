@@ -58,20 +58,25 @@ const PicaLayout = ({ children }) => {
     const [profileErr, setProfileErr] = useState('')
 
     useEffect(() => {
-        apiGetProfile()
-            .then((res) => {
-                if (res?.user || res?.profile) {
-                    setProfileData({
-                        name: res.user?.name || user?.name || 'Admin',
-                        email: res.user?.email || user?.email || 'admin@crm.local',
-                        studio_name: res.profile?.studio_name || 'Freelancer Studio',
-                        job_title: res.profile?.job_title || 'Lead Engineer',
-                        phone: res.profile?.phone || '',
-                        location: res.profile?.location || '',
-                    })
-                }
-            })
-            .catch(() => {})
+        const syncProfile = () => {
+            apiGetProfile()
+                .then((res) => {
+                    if (res?.user || res?.profile) {
+                        setProfileData({
+                            name: res.user?.name || user?.name || 'Admin',
+                            email: res.user?.email || user?.email || 'admin@crm.local',
+                            studio_name: res.profile?.studio_name || 'Freelancer Studio',
+                            job_title: res.profile?.job_title || 'Lead Engineer',
+                            phone: res.profile?.phone || '',
+                            location: res.profile?.location || '',
+                        })
+                    }
+                })
+                .catch(() => {})
+        }
+        syncProfile()
+        window.addEventListener('pica:profile-updated', syncProfile)
+        return () => window.removeEventListener('pica:profile-updated', syncProfile)
     }, [])
 
     const handleSaveProfile = async (e) => {
@@ -408,6 +413,15 @@ const PicaLayout = ({ children }) => {
                         </NavLink>
 
                         <NavLink 
+                            to="/profile" 
+                            className="nav-link"
+                            aria-current={isCurrent('/profile') ? 'page' : undefined}
+                        >
+                            <svg className="icon" aria-hidden="true"><use href="#i-users"/></svg>
+                            <span>Profile &amp; Portal</span>
+                        </NavLink>
+
+                        <NavLink 
                             to="/settings" 
                             className="nav-link"
                             aria-current={isCurrent('/settings') ? 'page' : undefined}
@@ -473,6 +487,8 @@ const PicaLayout = ({ children }) => {
                                         ? 'Currencies'
                                         : location.pathname === '/settings'
                                         ? 'Settings & AI'
+                                        : location.pathname === '/profile'
+                                        ? 'Profile & Business Portal'
                                         : location.pathname.startsWith('/project/')
                                         ? 'Project Details'
                                         : location.pathname.startsWith('/invoice/')
@@ -568,18 +584,9 @@ const PicaLayout = ({ children }) => {
                                         <strong>{profileData.name || user?.name || 'Freelancer Studio'}</strong>
                                         <small>{profileData.email || user?.email || 'admin@crm.local'}</small>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="btn btn--plain"
-                                        style={{ width: '100%', justifyContent: 'flex-start', padding: 'var(--s-2) var(--s-3)', fontSize: 'var(--t-sm)', border: 'none' }}
-                                        onClick={() => {
-                                            setMeMenuOpen(false)
-                                            setProfileModalOpen(true)
-                                        }}
-                                    >
-                                        <svg className="icon" aria-hidden="true"><use href="#i-users"/></svg>
-                                        My Profile
-                                    </button>
+                                    <NavLink to="/profile" onClick={() => setMeMenuOpen(false)}>
+                                        <svg className="icon" aria-hidden="true"><use href="#i-users"/></svg> Profile &amp; Business Portal
+                                    </NavLink>
                                     <NavLink to="/dashboard-crm" onClick={() => setMeMenuOpen(false)}>
                                         <svg className="icon" aria-hidden="true"><use href="#i-overview"/></svg> CRM Dashboard
                                     </NavLink>

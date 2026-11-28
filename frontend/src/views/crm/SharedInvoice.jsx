@@ -59,7 +59,7 @@ const SharedInvoice = () => {
     const isPaid = invoice.status === 'paid'
     const isOverdue = invoice.status === 'overdue'
     const studioName = invoice.studio?.name || 'Freelancer Studio'
-    const studioSub = invoice.studio?.job_title || 'Full-Stack Cloud & Software Architecture'
+    const studioSub = invoice.studio?.tagline || invoice.studio?.job_title || 'Full-Stack Cloud & Software Architecture'
     const items = Array.isArray(invoice.items) && invoice.items.length > 0
         ? invoice.items
         : [{
@@ -96,8 +96,10 @@ const SharedInvoice = () => {
                                 </span>
                                 <p className="t-sm t-3">
                                     {studioSub}<br />
-                                    {invoice.studio?.location ? `${invoice.studio.location}` : ''}
-                                    {invoice.studio?.phone ? ` · ${invoice.studio.phone}` : ''}
+                                    {invoice.studio?.address && <>{invoice.studio.address}<br /></>}
+                                    {invoice.studio?.email || ''}
+                                    {invoice.studio?.phone ? `${invoice.studio?.email ? ' · ' : ''}${invoice.studio.phone}` : ''}
+                                    {invoice.studio?.tax_id && <><br />Tax / GST ID: {invoice.studio.tax_id}</>}
                                 </p>
                             </div>
                             <div className="ta-r stack gap-2">
@@ -200,7 +202,7 @@ const SharedInvoice = () => {
                         </div>
 
                         <p className="t-sm t-3 mt-6">
-                            {invoice.notes || 'Payment within agreed terms. Thank you for your business.'}
+                            {invoice.notes || invoice.studio?.invoice_footer || 'Payment within agreed terms. Thank you for your business.'}
                         </p>
                     </article>
                 </div>

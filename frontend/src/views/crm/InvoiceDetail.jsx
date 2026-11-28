@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
 import { apiGetInvoice, apiGetCurrencies, apiMarkInvoicePaid, apiShareInvoice } from '@/services/CrmService'
+import { apiGetProfile } from '@/services/AuthService'
 import { PiShareNetworkBold, PiCheckBold } from 'react-icons/pi'
 
 const CURRENCY_SYMBOLS = {
@@ -34,6 +35,13 @@ const InvoiceDetail = () => {
     const [error, setError] = useState(null)
     const [markingPaid, setMarkingPaid] = useState(false)
     const [shareCopied, setShareCopied] = useState(false)
+    const [portalProfile, setPortalProfile] = useState(null)
+
+    useEffect(() => {
+        apiGetProfile().then((res) => {
+            if (res?.profile) setPortalProfile(res.profile)
+        }).catch(() => {})
+    }, [])
 
     const handleShare = async () => {
         if (!invoice) return
@@ -180,12 +188,14 @@ const InvoiceDetail = () => {
                     <div className="stack gap-2">
                         <span className="brand brand--doc">
                             <span className="brand-mark" aria-hidden="true" />
-                            <span>Freelancer Studio</span>
+                            <span>{portalProfile?.studio_name || 'Freelancer Studio'}</span>
                         </span>
                         <p className="t-sm t-3">
-                            Freelancer Studio LLC<br />
-                            Full-Stack Cloud &amp; Software Architecture<br />
-                            billing@freelancer.studio
+                            {portalProfile?.job_title || 'Full-Stack Cloud & Software Architecture'}<br />
+                            {portalProfile?.address && <>{portalProfile.address}<br /></>}
+                            {portalProfile?.business_email || 'billing@freelancer.studio'}
+                            {portalProfile?.phone ? ` · ${portalProfile.phone}` : ''}
+                            {portalProfile?.tax_id && <><br />Tax / GST ID: {portalProfile.tax_id}</>}
                         </p>
                     </div>
                     <div className="ta-r stack gap-2">
@@ -217,7 +227,7 @@ const InvoiceDetail = () => {
                     </div>
                     <div>
                         <strong>Pay to / Remittance</strong>
-                        Freelancer Studio LLC<br />
+                        {portalProfile?.studio_name || 'Freelancer Studio'}<br />
                         Currency: <span className="mono">{invoice.currency_code}</span><br />
                         Base Forex: <span className="mono">1 {invoice.currency_code} = ₹{exchangeRate.toFixed(2)} INR</span><br />
                         Reference: <span className="mono">{invoice.invoice_number}</span>

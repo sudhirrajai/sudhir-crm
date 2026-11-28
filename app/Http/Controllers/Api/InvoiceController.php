@@ -242,9 +242,13 @@ class InvoiceController extends Controller
         $data = $invoice->toArray();
         $data['studio'] = [
             'name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
-            'job_title' => CrmSetting::get('profile_job_title', 'Full-Stack Cloud & Software Architecture'),
+            'tagline' => CrmSetting::get('profile_job_title', 'Full-Stack Cloud & Software Architecture'),
+            'email' => CrmSetting::get('profile_business_email', ''),
             'phone' => CrmSetting::get('profile_phone', ''),
+            'address' => CrmSetting::get('profile_address', ''),
             'location' => CrmSetting::get('profile_location', ''),
+            'tax_id' => CrmSetting::get('profile_tax_id', ''),
+            'invoice_footer' => CrmSetting::get('profile_invoice_footer', ''),
         ];
 
         return response()->json($data);

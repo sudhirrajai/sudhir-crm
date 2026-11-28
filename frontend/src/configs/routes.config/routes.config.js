@@ -95,5 +95,11 @@ export const protectedRoutes = [
         component: lazy(() => import('@/views/crm/Settings')),
         authority: [],
     },
+    {
+        key: 'profile',
+        path: '/profile',
+        component: lazy(() => import('@/views/crm/Profile')),
+        authority: [],
+    },
     ...othersRoute,
 ]

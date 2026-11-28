@@ -156,9 +156,13 @@ class AuthController extends Controller
             ],
             'profile' => [
                 'studio_name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
-                'job_title' => CrmSetting::get('profile_job_title', 'Lead Engineer'),
+                'job_title' => CrmSetting::get('profile_job_title', 'Full-Stack Cloud & Software Architecture'),
+                'business_email' => CrmSetting::get('profile_business_email', $user->email),
                 'phone' => CrmSetting::get('profile_phone', ''),
+                'address' => CrmSetting::get('profile_address', ''),
                 'location' => CrmSetting::get('profile_location', ''),
+                'tax_id' => CrmSetting::get('profile_tax_id', ''),
+                'invoice_footer' => CrmSetting::get('profile_invoice_footer', ''),
             ],
         ]);
     }
@@ -175,8 +179,12 @@ class AuthController extends Controller
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'studio_name' => 'nullable|string|max:255',
             'job_title' => 'nullable|string|max:255',
+            'business_email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:60',
+            'address' => 'nullable|string|max:500',
             'location' => 'nullable|string|max:255',
+            'tax_id' => 'nullable|string|max:120',
+            'invoice_footer' => 'nullable|string|max:1000',
         ]);
 
         $user->name = $validated['name'];
@@ -184,12 +192,16 @@ class AuthController extends Controller
         $user->save();
 
         CrmSetting::set('profile_studio_name', $validated['studio_name'] ?? 'Freelancer Studio', 'profile');
-        CrmSetting::set('profile_job_title', $validated['job_title'] ?? 'Lead Engineer', 'profile');
+        CrmSetting::set('profile_job_title', $validated['job_title'] ?? 'Full-Stack Cloud & Software Architecture', 'profile');
+        CrmSetting::set('profile_business_email', $validated['business_email'] ?? $user->email, 'profile');
         CrmSetting::set('profile_phone', $validated['phone'] ?? '', 'profile');
+        CrmSetting::set('profile_address', $validated['address'] ?? '', 'profile');
         CrmSetting::set('profile_location', $validated['location'] ?? '', 'profile');
+        CrmSetting::set('profile_tax_id', $validated['tax_id'] ?? '', 'profile');
+        CrmSetting::set('profile_invoice_footer', $validated['invoice_footer'] ?? '', 'profile');
 
         return response()->json([
-            'message' => 'Profile updated successfully',
+            'message' => 'Profile & business details updated successfully',
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -198,9 +210,13 @@ class AuthController extends Controller
             ],
             'profile' => [
                 'studio_name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
-                'job_title' => CrmSetting::get('profile_job_title', 'Lead Engineer'),
+                'job_title' => CrmSetting::get('profile_job_title', 'Full-Stack Cloud & Software Architecture'),
+                'business_email' => CrmSetting::get('profile_business_email', $user->email),
                 'phone' => CrmSetting::get('profile_phone', ''),
+                'address' => CrmSetting::get('profile_address', ''),
                 'location' => CrmSetting::get('profile_location', ''),
+                'tax_id' => CrmSetting::get('profile_tax_id', ''),
+                'invoice_footer' => CrmSetting::get('profile_invoice_footer', ''),
             ],
         ]);
     }
