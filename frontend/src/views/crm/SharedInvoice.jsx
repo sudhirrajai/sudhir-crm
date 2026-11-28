@@ -80,10 +80,18 @@ const SharedInvoice = () => {
                             <span>{studioName}</span>
                         </span>
                         <div className="row gap-2">
-                            <button type="button" className="btn btn--primary btn--sm" onClick={() => window.print()}>
+                            <button type="button" className="btn btn--sm" onClick={() => window.print()}>
                                 <svg className="icon icon--sm" aria-hidden="true"><use href="#i-printer" /></svg>
-                                Print / Download PDF
+                                Print
                             </button>
+                            <a
+                                href={`/api/public/invoices/${token}/pdf`}
+                                download
+                                className="btn btn--primary btn--sm"
+                            >
+                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
+                                Download PDF
+                            </a>
                         </div>
                     </div>
 

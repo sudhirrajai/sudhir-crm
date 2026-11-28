@@ -7,6 +7,7 @@ use App\Models\Document;
 use App\Models\Folder;
 use App\Models\CrmFile;
 use App\Models\CrmSetting;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
@@ -495,5 +496,15 @@ class DocumentController extends Controller
             'badgeCls' => 'badge--blue',
         ];
         CrmSetting::set('custom_document_types', $custom, 'documents');
+    }
+
+    public function downloadPdf(Document $document)
+    {
+        $pdf = Pdf::loadView('pdf.document', [
+            'document' => $document,
+        ])->setPaper('a4', 'portrait')->setOption('isRemoteEnabled', true);
+
+        $filename = Str::slug($document->title ?: 'document-' . $document->id) . '.pdf';
+        return $pdf->download($filename);
     }
 }

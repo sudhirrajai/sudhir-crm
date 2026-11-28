@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CrmSetting;
 use App\Models\Invoice;
 use App\Models\Currency;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -240,7 +241,46 @@ class InvoiceController extends Controller
         }
 
         $data = $invoice->toArray();
-        $data['studio'] = [
+        $data['studio'] = $this->getStudioMeta();
+
+        return response()->json($data);
+    }
+
+    public function downloadPdf(Invoice $invoice)
+    {
+        $invoice->load(['client:id,name,company_name,email,address,currency_code', 'project:id,name', 'items']);
+        $studio = $this->getStudioMeta();
+
+        $pdf = Pdf::loadView('pdf.invoice', [
+            'invoice' => $invoice,
+            'studio' => $studio,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = preg_replace('/[^A-Za-z0-9\-_]/', '-', $invoice->invoice_number ?: 'invoice-' . $invoice->id) . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    public function publicDownloadPdf(string $token)
+    {
+        $invoice = Invoice::with([
+            'client:id,name,company_name,email,address,currency_code',
+            'project:id,name',
+            'items',
+        ])->where('share_token', $token)->firstOrFail();
+
+        $studio = $this->getStudioMeta();
+        $pdf = Pdf::loadView('pdf.invoice', [
+            'invoice' => $invoice,
+            'studio' => $studio,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = preg_replace('/[^A-Za-z0-9\-_]/', '-', $invoice->invoice_number ?: 'invoice-' . $invoice->id) . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    private function getStudioMeta(): array
+    {
+        return [
             'name' => CrmSetting::get('profile_studio_name', 'Freelancer Studio'),
             'tagline' => CrmSetting::get('profile_job_title', 'Full-Stack Cloud & Software Architecture'),
             'email' => CrmSetting::get('profile_business_email', ''),
@@ -250,7 +290,5 @@ class InvoiceController extends Controller
             'tax_id' => CrmSetting::get('profile_tax_id', ''),
             'invoice_footer' => CrmSetting::get('profile_invoice_footer', ''),
         ];
-
-        return response()->json($data);
     }
 }

@@ -45,7 +45,9 @@ Route::apiResource('deals', DealController::class);
 Route::apiResource('invoices', InvoiceController::class);
 Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markAsPaid']);
 Route::post('/invoices/{invoice}/share', [InvoiceController::class, 'share']);
+Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'downloadPdf']);
 Route::get('/public/invoices/{token}', [InvoiceController::class, 'publicShow']);
+Route::get('/public/invoices/{token}/pdf', [InvoiceController::class, 'publicDownloadPdf']);
 
 // VPS, Hosting Subscriptions & Server Margin Tracker
 Route::apiResource('servers', ServerController::class);
@@ -58,6 +60,7 @@ Route::get('/documents/types', [DocumentController::class, 'getTypes']);
 Route::post('/documents/types', [DocumentController::class, 'storeType']);
 Route::get('/documents/templates', [DocumentController::class, 'getTemplates']);
 Route::post('/documents/upload-image', [DocumentController::class, 'uploadImage']);
+Route::get('/documents/{document}/pdf', [DocumentController::class, 'downloadPdf']);
 Route::apiResource('documents', DocumentController::class);
 
 // AI Document Agent & Studio Settings

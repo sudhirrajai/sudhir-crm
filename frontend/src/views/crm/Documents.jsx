@@ -1226,10 +1226,18 @@ const Documents = () => {
 
                             <div className="form-actions mt-6" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-3)' }}>
                                 <button type="button" className="btn" onClick={() => handlePrintDocument(previewDoc)}>
-                                    <svg className="icon" aria-hidden="true"><use href="#i-file"/></svg>
-                                    Print / PDF
+                                    <svg className="icon" aria-hidden="true"><use href="#i-printer"/></svg>
+                                    Print
                                 </button>
-                                <button type="button" className="btn btn--primary" onClick={() => setPreviewDoc(null)}>
+                                <a
+                                    href={`/api/documents/${previewDoc.id}/pdf`}
+                                    download
+                                    className="btn btn--primary"
+                                >
+                                    <svg className="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                                    Download PDF
+                                </a>
+                                <button type="button" className="btn" onClick={() => setPreviewDoc(null)}>
                                     Close
                                 </button>
                             </div>

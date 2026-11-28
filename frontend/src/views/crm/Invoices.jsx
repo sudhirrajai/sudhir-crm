@@ -1065,13 +1065,21 @@ const Invoices = () => {
                                 >
                                     Open Full Page
                                 </button>
+                                <a
+                                    href={`/api/invoices/${previewInvoice.id}/pdf`}
+                                    download
+                                    className="btn btn--sm btn--primary"
+                                >
+                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download"/></svg>
+                                    Download PDF
+                                </a>
                                 <button
                                     type="button"
                                     className="btn btn--sm"
                                     onClick={() => window.print()}
                                 >
                                     <svg className="icon icon--sm" aria-hidden="true"><use href="#i-printer"/></svg>
-                                    Print / PDF
+                                    Print
                                 </button>
                                 <button
                                     type="button"

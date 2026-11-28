@@ -163,10 +163,15 @@ const InvoiceDetail = () => {
                         <svg className="icon" aria-hidden="true"><use href="#i-printer"/></svg>
                         Print
                     </button>
-                    <button type="button" className="btn" onClick={handlePrint} title="Download PDF">
+                    <a
+                        href={`/api/invoices/${invoice.id}/pdf`}
+                        download
+                        className="btn"
+                        title="Download PDF"
+                    >
                         <svg className="icon" aria-hidden="true"><use href="#i-download"/></svg>
-                        PDF
-                    </button>
+                        Download PDF
+                    </a>
                     {!isPaid && (
                         <button
                             type="button"
