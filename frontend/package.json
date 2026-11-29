@@ -54,6 +54,7 @@
     "lodash": "^4.17.21",
     "mammoth": "^1.13.0",
     "marked": "^16.2.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.2.3",
     "react-apexcharts": "^1.7.0",
     "react-csv": "^2.2.2",

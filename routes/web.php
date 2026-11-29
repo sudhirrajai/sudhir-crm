@@ -16,7 +16,7 @@ Route::get('/assets/{file}', function ($file) {
     }
     if (file_exists($path)) {
         $mime = 'application/octet-stream';
-        if (str_ends_with($file, '.js')) {
+        if (str_ends_with($file, '.js') || str_ends_with($file, '.mjs')) {
             $mime = 'application/javascript';
         } elseif (str_ends_with($file, '.css')) {
             $mime = 'text/css';
@@ -43,7 +43,7 @@ Route::get('/pica/{file}', function ($file) {
     }
     if (file_exists($path)) {
         $mime = 'application/octet-stream';
-        if (str_ends_with($file, '.js')) {
+        if (str_ends_with($file, '.js') || str_ends_with($file, '.mjs')) {
             $mime = 'application/javascript';
         } elseif (str_ends_with($file, '.css')) {
             $mime = 'text/css';

@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
 import PicaSelect from '@/components/ui/PicaSelect'
-import mammoth from 'mammoth'
-import * as XLSX from 'xlsx'
+import NativeFileViewer, {
+    getFileExt,
+    getFileTypeBadge,
+    getFileIcon,
+    getFileDownloadUrl,
+} from './components/NativeFileViewer'
 import {
     apiGetFiles,
     apiCreateFolder,
@@ -137,84 +141,9 @@ const FileManager = () => {
 
     // Built-in Document & File Viewer Modal
     const [viewerFile, setViewerFile] = useState(null)
-    const [viewerContent, setViewerContent] = useState('')
-    const [viewerHtml, setViewerHtml] = useState('')
-    const [viewerError, setViewerError] = useState('')
-    const [viewerLoading, setViewerLoading] = useState(false)
 
-    useEffect(() => {
-        const onKey = (e) => {
-            if (e.key === 'Escape' && viewerFile) {
-                setViewerFile(null)
-            }
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-    }, [viewerFile])
-
-    const handleOpenViewer = async (file) => {
+    const handleOpenViewer = (file) => {
         setViewerFile(file)
-        setViewerContent('')
-        setViewerHtml('')
-        setViewerError('')
-
-        const ext = getFileExt(file)
-        const fileUrl = getSafeFileUrl(file)
-        if (!fileUrl) {
-            setViewerError('File URL is unavailable.')
-            return
-        }
-
-        const isHtml = ['html', 'htm'].includes(ext)
-        const isDocx = ext === 'docx'
-        const isSpreadsheet = ['xlsx', 'xls', 'csv'].includes(ext)
-        const isText = ['txt', 'md', 'json', 'xml', 'sql', 'js', 'jsx', 'ts', 'tsx', 'php', 'css', 'yml', 'yaml', 'log', 'env'].includes(ext)
-
-        if (!isHtml && !isDocx && !isSpreadsheet && !isText) {
-            return
-        }
-
-        try {
-            setViewerLoading(true)
-            const resp = await fetch(fileUrl)
-            if (!resp.ok) {
-                setViewerError(`Unable to load file (HTTP ${resp.status}).`)
-                return
-            }
-
-            if (isDocx) {
-                const arrayBuffer = await resp.arrayBuffer()
-                const result = await mammoth.convertToHtml({ arrayBuffer })
-                setViewerHtml(result.value || '<p>Empty Word document.</p>')
-            } else if (isSpreadsheet) {
-                const arrayBuffer = await resp.arrayBuffer()
-                const workbook = XLSX.read(arrayBuffer, { type: 'array' })
-                const sheetsHtml = workbook.SheetNames.map((sheetName) => {
-                    const ws = workbook.Sheets[sheetName]
-                    const tableHtml = XLSX.utils.sheet_to_html(ws, { editable: false })
-                    return (workbook.SheetNames.length > 1 ? `<h3>${sheetName}</h3>` : '') + tableHtml
-                }).join('<hr />')
-                setViewerHtml(sheetsHtml || '<p>Empty spreadsheet.</p>')
-            } else if (isHtml) {
-                const txt = await resp.text()
-                if (txt.includes('<div id="root">')) {
-                    setViewerError('Document file was not found on storage.')
-                } else {
-                    setViewerHtml(txt)
-                }
-            } else {
-                const txt = await resp.text()
-                if (txt.includes('<div id="root">')) {
-                    setViewerError('Text file was not found on storage.')
-                } else {
-                    setViewerContent(txt)
-                }
-            }
-        } catch (err) {
-            setViewerError(err?.message || 'Failed to load file preview.')
-        } finally {
-            setViewerLoading(false)
-        }
     }
 
     const fetchAllData = async () => {
@@ -914,9 +843,7 @@ const FileManager = () => {
                                                     <PiEyeBold style={{ width: '1rem', height: '1rem' }} />
                                                 </button>
                                                 <a
-                                                    href={file.url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
+                                                    href={getFileDownloadUrl(file)}
                                                     download
                                                     className="icon-btn icon-btn--sm"
                                                     title="Download File"
@@ -1261,165 +1188,8 @@ const FileManager = () => {
                     </div>
                 )}
 
-            {/* Built-in Document & File Viewer Modal */}
-            {viewerFile && (
-                <div
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setViewerFile(null)
-                    }}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        backgroundColor: 'var(--scrim)',
-                        zIndex: 110,
-                        display: 'grid',
-                        placeItems: 'center',
-                        padding: 'var(--s-4)',
-                    }}
-                >
-                    <div
-                        className="modal modal--wide"
-                        style={{
-                            display: 'block',
-                            margin: 0,
-                            width: 'min(62rem, 96vw)',
-                            maxHeight: '92vh',
-                            overflowY: 'auto',
-                        }}
-                    >
-                        <div style={{ padding: 'var(--s-5)' }}>
-                            <div className="row between mb-4 pb-3" style={{ borderBottom: '1px solid var(--surface-3)' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-                                    {getFileIcon(viewerFile.file_type, getFileExt(viewerFile))}
-                                    <div style={{ minWidth: 0 }}>
-                                        <h2 className="card-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {viewerFile.name}
-                                        </h2>
-                                        <div className="row gap-2 mt-1">
-                                            <span className={`badge ${getFileTypeBadge(viewerFile).cls}`}>
-                                                {getFileTypeBadge(viewerFile).label}
-                                            </span>
-                                            <span className="t-xs t-3 mono">{viewerFile.formatted_size || viewerFile.size_formatted || ''}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="row gap-2">
-                                    <a
-                                        href={getSafeFileUrl(viewerFile)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        download
-                                        className="btn btn--sm"
-                                    >
-                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download"/></svg>
-                                        Download
-                                    </a>
-                                    <button
-                                        type="button"
-                                        className="icon-btn icon-btn--sm"
-                                        onClick={() => setViewerFile(null)}
-                                        title="Close (Esc)"
-                                    >
-                                        <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            {(() => {
-                                const ext = getFileExt(viewerFile)
-                                const fileUrl = getSafeFileUrl(viewerFile)
-                                if (viewerLoading) {
-                                    return (
-                                        <div style={{ padding: '3rem', textAlign: 'center' }}>
-                                            <div className="spinner" style={{ margin: '0 auto 0.75rem' }} />
-                                            <p className="t-sm t-3">Loading document preview…</p>
-                                        </div>
-                                    )
-                                }
-                                if (viewerError) {
-                                    return (
-                                        <div style={{ padding: '2.5rem', textAlign: 'center', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
-                                            <p className="t-sm" style={{ color: '#ef4444' }}>{viewerError}</p>
-                                        </div>
-                                    )
-                                }
-                                if (ext === 'pdf') {
-                                    return (
-                                        <iframe
-                                            src={fileUrl}
-                                            title={viewerFile.name}
-                                            style={{
-                                                width: '100%',
-                                                height: '72vh',
-                                                border: '1px solid var(--surface-3)',
-                                                borderRadius: 'var(--r-sm, 8px)',
-                                                backgroundColor: '#ffffff',
-                                            }}
-                                        />
-                                    )
-                                }
-                                if (viewerFile.file_type === 'image' || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) {
-                                    return (
-                                        <div style={{ textAlign: 'center', padding: '1rem', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
-                                            <img
-                                                src={fileUrl}
-                                                alt={viewerFile.name}
-                                                style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: '8px', margin: '0 auto' }}
-                                            />
-                                        </div>
-                                    )
-                                }
-                                if (viewerHtml) {
-                                    return (
-                                        <div
-                                            className="document-prose"
-                                            style={{ padding: '0.5rem 0.25rem', overflowX: 'auto' }}
-                                            dangerouslySetInnerHTML={{ __html: viewerHtml }}
-                                        />
-                                    )
-                                }
-                                if (viewerContent) {
-                                    return (
-                                        <pre
-                                            style={{
-                                                padding: '1rem',
-                                                borderRadius: 'var(--r-sm, 8px)',
-                                                backgroundColor: 'var(--surface-2)',
-                                                border: '1px solid var(--surface-3)',
-                                                overflowX: 'auto',
-                                                maxHeight: '70vh',
-                                                fontSize: '0.84rem',
-                                                lineHeight: 1.55,
-                                                fontFamily: 'var(--font-mono)',
-                                                whiteSpace: 'pre-wrap',
-                                                wordBreak: 'break-word',
-                                            }}
-                                        >
-                                            {viewerContent}
-                                        </pre>
-                                    )
-                                }
-                                return (
-                                    <div style={{ padding: '3rem', textAlign: 'center', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
-                                        <p className="t-sm t-2 mb-3">
-                                            Preview is not available for <strong>.{ext || 'binary'}</strong> files.
-                                        </p>
-                                        <a
-                                            href={fileUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            download
-                                            className="btn btn--primary"
-                                        >
-                                            Download File
-                                        </a>
-                                    </div>
-                                )
-                            })()}
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* Native Pica Document & File Viewer Modal */}
+            <NativeFileViewer file={viewerFile} onClose={() => setViewerFile(null)} />
         </div>
     )
 }

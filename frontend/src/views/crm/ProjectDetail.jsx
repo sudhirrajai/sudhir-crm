@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
+import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
 import { apiGetProject, apiUpdateProject } from '@/services/CrmService'
+import { PiEyeBold } from 'react-icons/pi'
 
 const PRIORITY_CLASSES = {
     high: 'is-high',
@@ -17,6 +19,7 @@ const ProjectDetail = () => {
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(null)
+    const [viewerFile, setViewerFile] = useState(null)
 
     // Modals
     const [taskModalOpen, setTaskModalOpen] = useState(false)
@@ -678,17 +681,26 @@ const ProjectDetail = () => {
                                             <span className="meta">{file.formatted_size || file.file_type}</span>
                                         </div>
                                     </div>
-                                    {file.file_path && (
-                                        <a
-                                            href={`/storage/${file.file_path}`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="icon-btn icon-btn--sm no-print"
-                                            title="Download File"
+                                    <div className="row gap-1 no-print">
+                                        <button
+                                            type="button"
+                                            className="icon-btn icon-btn--sm"
+                                            title="View File"
+                                            onClick={() => setViewerFile(file)}
                                         >
-                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
-                                        </a>
-                                    )}
+                                            <PiEyeBold style={{ width: '1rem', height: '1rem' }} />
+                                        </button>
+                                        {file.file_path && (
+                                            <a
+                                                href={getFileDownloadUrl(file)}
+                                                download
+                                                className="icon-btn icon-btn--sm"
+                                                title="Download File"
+                                            >
+                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
+                                            </a>
+                                        )}
+                                    </div>
                                 </li>
                             ))}
                         </ul>
@@ -1080,6 +1092,8 @@ const ProjectDetail = () => {
                     </div>
                 </div>
             )}
+            {/* Native File Viewer Modal */}
+            <NativeFileViewer file={viewerFile} onClose={() => setViewerFile(null)} />
         </div>
     )
 }
