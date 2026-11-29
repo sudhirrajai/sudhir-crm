@@ -58,6 +58,20 @@ Route::get('/pica/{file}', function ($file) {
     abort(404, 'Pica asset not found');
 })->where('file', '.*');
 
+// Direct storage file handler (prevents SPA catch-all from serving index.html for uploaded files)
+Route::get('/storage/{path}', function ($path) {
+    $safePath = ltrim(str_replace(['..', '\\'], ['', '/'], $path), '/');
+    $fullPath = storage_path('app/public/' . $safePath);
+    if (file_exists($fullPath) && is_file($fullPath)) {
+        $mime = mime_content_type($fullPath) ?: 'application/octet-stream';
+        return response()->file($fullPath, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+    abort(404, 'File not found');
+})->where('path', '.*');
+
 // React Single Page Application (SPA) fallback
 Route::get('/{any?}', function () {
     $indexPath = public_path('index.html');

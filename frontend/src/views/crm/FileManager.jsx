@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import PicaSelect from '@/components/ui/PicaSelect'
+import mammoth from 'mammoth'
+import * as XLSX from 'xlsx'
 import {
     apiGetFiles,
     apiCreateFolder,
@@ -35,8 +37,19 @@ const FILE_TYPES = [
 const FOLDER_COLORS = ['#6366F1', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#F2FF3A']
 
 const getFileExt = (file) => {
-    const ext = (file?.extension || file?.original_name?.split('.').pop() || '').toLowerCase()
-    return ext
+    const raw =
+        file?.extension ||
+        (file?.original_name && file.original_name.includes('.') ? file.original_name.split('.').pop() : '') ||
+        (file?.file_path && file.file_path.includes('.') ? file.file_path.split('.').pop() : '') ||
+        ''
+    return raw.toLowerCase().trim()
+}
+
+const getSafeFileUrl = (file) => {
+    if (file?.file_path) {
+        return `/storage/${String(file.file_path).replace(/^\/+/, '')}`
+    }
+    return file?.url || ''
 }
 
 const getFileTypeBadge = (file) => {
@@ -122,6 +135,8 @@ const FileManager = () => {
     // Built-in Document & File Viewer Modal
     const [viewerFile, setViewerFile] = useState(null)
     const [viewerContent, setViewerContent] = useState('')
+    const [viewerHtml, setViewerHtml] = useState('')
+    const [viewerError, setViewerError] = useState('')
     const [viewerLoading, setViewerLoading] = useState(false)
 
     useEffect(() => {
@@ -137,19 +152,65 @@ const FileManager = () => {
     const handleOpenViewer = async (file) => {
         setViewerFile(file)
         setViewerContent('')
+        setViewerHtml('')
+        setViewerError('')
+
         const ext = getFileExt(file)
-        const isTextOrHtml = ['html', 'htm', 'txt', 'md', 'json', 'csv', 'xml', 'sql', 'js', 'jsx', 'ts', 'tsx', 'php', 'css', 'yml', 'yaml', 'env'].includes(ext)
-        if (isTextOrHtml && file?.url) {
-            try {
-                setViewerLoading(true)
-                const resp = await fetch(file.url)
-                const txt = await resp.text()
-                setViewerContent(txt)
-            } catch {
-                setViewerContent('')
-            } finally {
-                setViewerLoading(false)
+        const fileUrl = getSafeFileUrl(file)
+        if (!fileUrl) {
+            setViewerError('File URL is unavailable.')
+            return
+        }
+
+        const isHtml = ['html', 'htm'].includes(ext)
+        const isDocx = ext === 'docx'
+        const isSpreadsheet = ['xlsx', 'xls', 'csv'].includes(ext)
+        const isText = ['txt', 'md', 'json', 'xml', 'sql', 'js', 'jsx', 'ts', 'tsx', 'php', 'css', 'yml', 'yaml', 'log', 'env'].includes(ext)
+
+        if (!isHtml && !isDocx && !isSpreadsheet && !isText) {
+            return
+        }
+
+        try {
+            setViewerLoading(true)
+            const resp = await fetch(fileUrl)
+            if (!resp.ok) {
+                setViewerError(`Unable to load file (HTTP ${resp.status}).`)
+                return
             }
+
+            if (isDocx) {
+                const arrayBuffer = await resp.arrayBuffer()
+                const result = await mammoth.convertToHtml({ arrayBuffer })
+                setViewerHtml(result.value || '<p>Empty Word document.</p>')
+            } else if (isSpreadsheet) {
+                const arrayBuffer = await resp.arrayBuffer()
+                const workbook = XLSX.read(arrayBuffer, { type: 'array' })
+                const sheetsHtml = workbook.SheetNames.map((sheetName) => {
+                    const ws = workbook.Sheets[sheetName]
+                    const tableHtml = XLSX.utils.sheet_to_html(ws, { editable: false })
+                    return (workbook.SheetNames.length > 1 ? `<h3>${sheetName}</h3>` : '') + tableHtml
+                }).join('<hr />')
+                setViewerHtml(sheetsHtml || '<p>Empty spreadsheet.</p>')
+            } else if (isHtml) {
+                const txt = await resp.text()
+                if (txt.includes('<div id="root">')) {
+                    setViewerError('Document file was not found on storage.')
+                } else {
+                    setViewerHtml(txt)
+                }
+            } else {
+                const txt = await resp.text()
+                if (txt.includes('<div id="root">')) {
+                    setViewerError('Text file was not found on storage.')
+                } else {
+                    setViewerContent(txt)
+                }
+            }
+        } catch (err) {
+            setViewerError(err?.message || 'Failed to load file preview.')
+        } finally {
+            setViewerLoading(false)
         }
     }
 
@@ -829,7 +890,7 @@ const FileManager = () => {
                                                 <small className="t-3">{file.project?.name || ''}</small>
                                             </div>
                                         </td>
-                                        <td className="mono num">{file.size_formatted}</td>
+                                        <td className="mono num">{file.formatted_size || file.size_formatted || '—'}</td>
                                         <td className="mono t-xs">
                                             {file.created_at
                                                 ? new Date(file.created_at).toLocaleDateString('en-GB', {
@@ -1235,13 +1296,13 @@ const FileManager = () => {
                                             <span className={`badge ${getFileTypeBadge(viewerFile).cls}`}>
                                                 {getFileTypeBadge(viewerFile).label}
                                             </span>
-                                            <span className="t-xs t-3 mono">{viewerFile.size_formatted}</span>
+                                            <span className="t-xs t-3 mono">{viewerFile.formatted_size || viewerFile.size_formatted || ''}</span>
                                         </div>
                                     </div>
                                 </div>
                                 <div className="row gap-2">
                                     <a
-                                        href={viewerFile.url}
+                                        href={getSafeFileUrl(viewerFile)}
                                         target="_blank"
                                         rel="noreferrer"
                                         download
@@ -1263,6 +1324,7 @@ const FileManager = () => {
 
                             {(() => {
                                 const ext = getFileExt(viewerFile)
+                                const fileUrl = getSafeFileUrl(viewerFile)
                                 if (viewerLoading) {
                                     return (
                                         <div style={{ padding: '3rem', textAlign: 'center' }}>
@@ -1271,10 +1333,17 @@ const FileManager = () => {
                                         </div>
                                     )
                                 }
+                                if (viewerError) {
+                                    return (
+                                        <div style={{ padding: '2.5rem', textAlign: 'center', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
+                                            <p className="t-sm" style={{ color: '#ef4444' }}>{viewerError}</p>
+                                        </div>
+                                    )
+                                }
                                 if (ext === 'pdf') {
                                     return (
                                         <iframe
-                                            src={viewerFile.url}
+                                            src={fileUrl}
                                             title={viewerFile.name}
                                             style={{
                                                 width: '100%',
@@ -1290,19 +1359,19 @@ const FileManager = () => {
                                     return (
                                         <div style={{ textAlign: 'center', padding: '1rem', backgroundColor: 'var(--surface-2)', borderRadius: 'var(--r-sm, 8px)' }}>
                                             <img
-                                                src={viewerFile.url}
+                                                src={fileUrl}
                                                 alt={viewerFile.name}
                                                 style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: '8px', margin: '0 auto' }}
                                             />
                                         </div>
                                     )
                                 }
-                                if (['html', 'htm'].includes(ext) && viewerContent) {
+                                if (viewerHtml) {
                                     return (
                                         <div
                                             className="document-prose"
-                                            style={{ padding: '0.5rem 0.25rem' }}
-                                            dangerouslySetInnerHTML={{ __html: viewerContent }}
+                                            style={{ padding: '0.5rem 0.25rem', overflowX: 'auto' }}
+                                            dangerouslySetInnerHTML={{ __html: viewerHtml }}
                                         />
                                     )
                                 }
@@ -1333,7 +1402,7 @@ const FileManager = () => {
                                             Preview is not available for <strong>.{ext || 'binary'}</strong> files.
                                         </p>
                                         <a
-                                            href={viewerFile.url}
+                                            href={fileUrl}
                                             target="_blank"
                                             rel="noreferrer"
                                             download
