@@ -40,56 +40,6 @@ const FILE_TYPES = [
 
 const FOLDER_COLORS = ['#6366F1', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#F2FF3A']
 
-const getFileExt = (file) => {
-    const raw =
-        file?.extension ||
-        (file?.original_name && file.original_name.includes('.') ? file.original_name.split('.').pop() : '') ||
-        (file?.file_path && file.file_path.includes('.') ? file.file_path.split('.').pop() : '') ||
-        ''
-    return raw.toLowerCase().trim()
-}
-
-const getSafeFileUrl = (file) => {
-    if (file?.id) {
-        return `/api/files/${file.id}/view`
-    }
-    if (file?.file_path) {
-        return `/storage/${String(file.file_path).replace(/^\/+/, '')}`
-    }
-    return file?.url || ''
-}
-
-const getFileTypeBadge = (file) => {
-    const ext = getFileExt(file)
-    if (ext === 'pdf') return { label: 'PDF Document', cls: 'badge--pink' }
-    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) return { label: `${ext.toUpperCase()} Image`, cls: 'badge--blue' }
-    if (['html', 'htm'].includes(ext)) return { label: 'CRM Document', cls: 'badge--yellow' }
-    if (['doc', 'docx', 'rtf', 'txt', 'md'].includes(ext)) return { label: `${ext.toUpperCase()} Doc`, cls: 'badge--blue' }
-    if (['csv', 'xls', 'xlsx'].includes(ext)) return { label: `${ext.toUpperCase()} Sheet`, cls: 'badge--ink' }
-    if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return { label: `${ext.toUpperCase()} Archive`, cls: '' }
-    if (['js', 'jsx', 'ts', 'tsx', 'php', 'py', 'json', 'css', 'sql', 'xml', 'yml'].includes(ext)) return { label: `${ext.toUpperCase()} Code`, cls: 'badge--ink' }
-    return { label: ext ? ext.toUpperCase() : (file?.file_type || 'File'), cls: '' }
-}
-
-const getFileIcon = (fileType, ext = '') => {
-    if (ext === 'pdf') {
-        return <PiFilePdfFill style={{ width: '1.4rem', height: '1.4rem', color: '#EF4444' }} />
-    }
-    if (fileType === 'image' || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
-        return <PiFileImageFill style={{ width: '1.4rem', height: '1.4rem', color: 'var(--pink, #ff2d87)' }} />
-    }
-    switch (fileType) {
-        case 'document':
-            return <PiFileTextFill style={{ width: '1.4rem', height: '1.4rem', color: 'var(--blue, #1f7bff)' }} />
-        case 'code':
-            return <PiFileCodeFill style={{ width: '1.4rem', height: '1.4rem', color: '#10B981' }} />
-        case 'archive':
-            return <PiFileArchiveFill style={{ width: '1.4rem', height: '1.4rem', color: '#F59E0B' }} />
-        default:
-            return <PiFileFill style={{ width: '1.4rem', height: '1.4rem', color: 'var(--text-3, #8f8f8a)' }} />
-    }
-}
-
 const FileManager = () => {
     const [folders, setFolders] = useState([])
     const [allFolders, setAllFolders] = useState([])
