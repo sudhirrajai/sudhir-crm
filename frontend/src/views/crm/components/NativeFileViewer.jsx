@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import * as pdfjsLib from 'pdfjs-dist'
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker'
 import mammoth from 'mammoth'
 import * as XLSX from 'xlsx'
 import {
@@ -23,7 +23,13 @@ import {
     PiFileFill,
 } from 'react-icons/pi'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+if (!pdfjsLib.GlobalWorkerOptions.workerPort) {
+    try {
+        pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker()
+    } catch {
+        // Fallback if Web Worker construction is restricted
+    }
+}
 
 export const getFileExt = (file) => {
     const raw =
