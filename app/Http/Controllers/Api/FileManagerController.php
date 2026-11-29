@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\CrmFile;
+use App\Models\Document;
 use App\Models\Folder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -233,6 +234,33 @@ class FileManagerController extends Controller
         $file->delete();
 
         return response()->json(['message' => 'File deleted successfully']);
+    }
+
+    public function viewFile(CrmFile $file)
+    {
+        $fullPath = storage_path('app/public/' . $file->file_path);
+
+        if (!file_exists($fullPath) && preg_match('/crm_files\/docs\/doc_(\d+)\.html$/', (string) $file->file_path, $matches)) {
+            $doc = Document::find($matches[1]);
+            if ($doc) {
+                $html = (string) ($doc->content ?? '<p>Empty document.</p>');
+                Storage::disk('public')->put($file->file_path, $html);
+                return response($html, 200, [
+                    'Content-Type' => 'text/html; charset=utf-8',
+                    'Content-Disposition' => 'inline; filename="' . ($file->original_name ?: basename($file->file_path)) . '"',
+                ]);
+            }
+        }
+
+        if (!file_exists($fullPath)) {
+            abort(404, 'File not found on server.');
+        }
+
+        $mime = $file->mime_type ?: (mime_content_type($fullPath) ?: 'application/octet-stream');
+        return response()->file($fullPath, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="' . ($file->original_name ?: basename($file->file_path)) . '"',
+        ]);
     }
 
     public function downloadFile(CrmFile $file): BinaryFileResponse

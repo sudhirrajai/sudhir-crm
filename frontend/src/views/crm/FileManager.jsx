@@ -46,6 +46,9 @@ const getFileExt = (file) => {
 }
 
 const getSafeFileUrl = (file) => {
+    if (file?.id) {
+        return `/api/files/${file.id}/view`
+    }
     if (file?.file_path) {
         return `/storage/${String(file.file_path).replace(/^\/+/, '')}`
     }

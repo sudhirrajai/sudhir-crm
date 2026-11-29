@@ -43,7 +43,7 @@ class CrmFile extends Model
 
     public function getUrlAttribute(): string
     {
-        return '/storage/' . ltrim((string) $this->file_path, '/');
+        return '/api/files/' . $this->id . '/view';
     }
 
     public function getFormattedSizeAttribute(): string

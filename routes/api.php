@@ -77,6 +77,7 @@ Route::delete('/files/folders/{folder}', [FileManagerController::class, 'deleteF
 Route::post('/files/upload', [FileManagerController::class, 'uploadFile']);
 Route::put('/files/{file}', [FileManagerController::class, 'updateFile']);
 Route::delete('/files/{file}', [FileManagerController::class, 'deleteFile']);
+Route::get('/files/{file}/view', [FileManagerController::class, 'viewFile']);
 Route::get('/files/{file}/download', [FileManagerController::class, 'downloadFile']);
 
 // Protected user routes
