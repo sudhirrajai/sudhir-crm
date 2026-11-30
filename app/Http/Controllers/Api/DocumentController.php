@@ -70,18 +70,20 @@ class DocumentController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'title' => 'required|string|max:150',
-            'doc_type' => 'required|string|max:80',
+            'title' => 'sometimes|required|string|max:150',
+            'doc_type' => 'sometimes|required|string|max:80',
             'client_id' => 'nullable|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
-            'status' => 'required|in:draft,in_review,approved,signed',
+            'status' => 'sometimes|required|in:draft,in_review,approved,signed',
             'version' => 'nullable|string|max:20',
             'content' => 'nullable|string',
             'sections' => 'nullable|array',
             'metadata' => 'nullable|array',
         ]);
 
-        $this->ensureTypeExists($validated['doc_type']);
+        if (isset($validated['doc_type'])) {
+            $this->ensureTypeExists($validated['doc_type']);
+        }
 
         // If content is empty and a template type is chosen, auto-generate standard template
         if (empty($validated['content'])) {
@@ -102,18 +104,20 @@ class DocumentController extends Controller
     public function update(Request $request, Document $document): JsonResponse
     {
         $validated = $request->validate([
-            'title' => 'required|string|max:150',
-            'doc_type' => 'required|string|max:80',
+            'title' => 'sometimes|required|string|max:150',
+            'doc_type' => 'sometimes|required|string|max:80',
             'client_id' => 'nullable|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
-            'status' => 'required|in:draft,in_review,approved,signed',
+            'status' => 'sometimes|required|in:draft,in_review,approved,signed',
             'version' => 'nullable|string|max:20',
             'content' => 'nullable|string',
             'sections' => 'nullable|array',
             'metadata' => 'nullable|array',
         ]);
 
-        $this->ensureTypeExists($validated['doc_type']);
+        if (isset($validated['doc_type'])) {
+            $this->ensureTypeExists($validated['doc_type']);
+        }
 
         $document->update($validated);
         $document->load(['client:id,name,company_name', 'project:id,name']);

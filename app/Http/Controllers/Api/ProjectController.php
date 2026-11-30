@@ -72,14 +72,17 @@ class ProjectController extends Controller
             ->orderBy('updated_at', 'desc')
             ->get();
 
-        // Find linked files
+        // Find linked files (direct project_id, inside a project folder, or client-level unlinked)
         $files = CrmFile::where('project_id', $project->id)
+            ->orWhereHas('folder', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
             ->orWhere(function ($q) use ($project) {
                 if ($project->client_id) {
                     $q->where('client_id', $project->client_id)->whereNull('project_id');
                 }
             })
-            ->select('id', 'name', 'original_name', 'file_size', 'file_type', 'file_path', 'created_at', 'project_id', 'client_id')
+            ->select('id', 'name', 'original_name', 'file_size', 'file_type', 'file_path', 'created_at', 'project_id', 'client_id', 'folder_id')
             ->orderBy('created_at', 'desc')
             ->get();
 

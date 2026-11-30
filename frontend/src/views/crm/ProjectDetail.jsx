@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
-import { apiGetProject, apiUpdateProject } from '@/services/CrmService'
+import { apiGetProject, apiUpdateProject, apiGetDocuments, apiUpdateDocument, apiGetFiles, apiUpdateFile } from '@/services/CrmService'
 import { PiEyeBold } from 'react-icons/pi'
 
 const PRIORITY_CLASSES = {
@@ -46,6 +46,13 @@ const ProjectDetail = () => {
     const [hoursToAdd, setHoursToAdd] = useState('')
     const [hoursSaving, setHoursSaving] = useState(false)
 
+    // Link Existing Docs / Files Modal
+    const [linkModalType, setLinkModalType] = useState(null) // 'doc' | 'file' | null
+    const [availableItems, setAvailableItems] = useState([])
+    const [linkSearch, setLinkSearch] = useState('')
+    const [loadingAvailable, setLoadingAvailable] = useState(false)
+    const [linkingId, setLinkingId] = useState(null)
+
     useEffect(() => {
         const onKey = (e) => {
             if (e.key === 'Escape') {
@@ -53,6 +60,7 @@ const ProjectDetail = () => {
                 setMilestoneModalOpen(false)
                 setEditProjectModalOpen(false)
                 setHoursModalOpen(false)
+                setLinkModalType(null)
             }
         }
         window.addEventListener('keydown', onKey)
@@ -244,6 +252,56 @@ const ProjectDetail = () => {
             })
         } catch (err) {
             console.error('Failed to delete task', err)
+        }
+    }
+
+    // Link Existing Document or File to this Project
+    const handleOpenLinkModal = async (type) => {
+        setLinkModalType(type)
+        setLinkSearch('')
+        setAvailableItems([])
+        setLoadingAvailable(true)
+        try {
+            if (type === 'doc') {
+                const res = await apiGetDocuments()
+                const docs = Array.isArray(res) ? res : (res?.documents || res?.data || [])
+                setAvailableItems(docs)
+            } else {
+                const res = await apiGetFiles({ folder_id: 'all' })
+                const files = Array.isArray(res) ? res : (res?.files || res?.data || [])
+                setAvailableItems(files)
+            }
+        } catch (err) {
+            console.error('Failed to load items for linking', err)
+            alert('Failed to load items: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setLoadingAvailable(false)
+        }
+    }
+
+    const handleToggleLinkItem = async (item, shouldLink) => {
+        if (!project) return
+        setLinkingId(item.id)
+        const nextProjectId = shouldLink ? project.id : null
+        try {
+            if (linkModalType === 'doc') {
+                await apiUpdateDocument(item.id, { project_id: nextProjectId })
+            } else {
+                await apiUpdateFile(item.id, { project_id: nextProjectId })
+            }
+            setAvailableItems((prev) =>
+                prev.map((it) =>
+                    it.id === item.id
+                        ? { ...it, project_id: nextProjectId, project: shouldLink ? { id: project.id, name: project.name } : null }
+                        : it
+                )
+            )
+            await fetchProject()
+        } catch (err) {
+            console.error('Failed to update link', err)
+            alert('Failed to update link: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setLinkingId(null)
         }
     }
 
@@ -759,18 +817,36 @@ const ProjectDetail = () => {
                             <h2 className="card-title" id="docsTitle">Project Documents & BRD</h2>
                             <p className="card-sub">Specifications, requirements, proposals and contracts</p>
                         </div>
-                        <Link to={`/documents?project_id=${project.id}`} className="link no-print">
-                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
-                            New Doc
-                        </Link>
+                        <div className="row gap-2 no-print">
+                            <button
+                                type="button"
+                                className="btn btn--sm"
+                                onClick={() => handleOpenLinkModal('doc')}
+                            >
+                                Link Existing
+                            </button>
+                            <Link to={`/documents?project_id=${project.id}`} className="link">
+                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
+                                New Doc
+                            </Link>
+                        </div>
                     </div>
 
                     {(project.documents || []).length === 0 ? (
                         <div style={{ padding: 'var(--s-6)', textAlign: 'center' }}>
                             <p className="t-sm t-3">No documents linked to this project yet.</p>
-                            <Link to="/documents" className="btn btn--sm mt-2 no-print">
-                                Create Proposal / BRD
-                            </Link>
+                            <div className="row justify-center gap-2 mt-2 no-print">
+                                <button
+                                    type="button"
+                                    className="btn btn--sm btn--primary"
+                                    onClick={() => handleOpenLinkModal('doc')}
+                                >
+                                    Link Existing Doc / BRD
+                                </button>
+                                <Link to={`/documents?project_id=${project.id}`} className="btn btn--sm">
+                                    Create Proposal / BRD
+                                </Link>
+                            </div>
                         </div>
                     ) : (
                         <ul className="list">
@@ -804,17 +880,35 @@ const ProjectDetail = () => {
                             <h2 className="card-title" id="filesTitle">Project Files & Attachments</h2>
                             <p className="card-sub">Client credentials, designs, code archives & assets</p>
                         </div>
-                        <Link to="/files" className="link no-print">
-                            Upload File
-                        </Link>
+                        <div className="row gap-2 no-print">
+                            <button
+                                type="button"
+                                className="btn btn--sm"
+                                onClick={() => handleOpenLinkModal('file')}
+                            >
+                                Link Existing
+                            </button>
+                            <Link to="/files" className="link">
+                                Upload File
+                            </Link>
+                        </div>
                     </div>
 
                     {(project.files || []).length === 0 ? (
                         <div style={{ padding: 'var(--s-6)', textAlign: 'center' }}>
                             <p className="t-sm t-3">No uploaded files linked to this project.</p>
-                            <Link to="/files" className="btn btn--sm mt-2 no-print">
-                                Open File Manager
-                            </Link>
+                            <div className="row justify-center gap-2 mt-2 no-print">
+                                <button
+                                    type="button"
+                                    className="btn btn--sm btn--primary"
+                                    onClick={() => handleOpenLinkModal('file')}
+                                >
+                                    Link Existing File
+                                </button>
+                                <Link to="/files" className="btn btn--sm">
+                                    Open File Manager
+                                </Link>
+                            </div>
                         </div>
                     ) : (
                         <ul className="list">
@@ -1311,6 +1405,74 @@ const ProjectDetail = () => {
                     </div>
                 </div>
             )}
+            {/* Link Existing Document / File Modal */}
+            {linkModalType && (
+                <div className="modal-backdrop" onClick={() => setLinkModalType(null)}>
+                    <div className="modal" style={{ maxWidth: '580px', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-head">
+                            <h3>{linkModalType === 'doc' ? 'Link Existing Document / BRD' : 'Link Existing File'}</h3>
+                            <button className="icon-btn" onClick={() => setLinkModalType(null)}>
+                                <svg className="icon" aria-hidden="true"><use href="#i-close" /></svg>
+                            </button>
+                        </div>
+                        <div className="modal-body">
+                            <div className="field">
+                                <input
+                                    type="text"
+                                    className="control"
+                                    placeholder={linkModalType === 'doc' ? 'Search documents or BRDs...' : 'Search uploaded files...'}
+                                    value={linkSearch}
+                                    onChange={(e) => setLinkSearch(e.target.value)}
+                                    autoFocus
+                                />
+                            </div>
+                            {loadingAvailable ? (
+                                <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0', textAlign: 'center' }}>Loading...</p>
+                            ) : (
+                                <ul className="list" style={{ maxHeight: '50vh', overflowY: 'auto' }}>
+                                    {availableItems
+                                        .filter((item) => {
+                                            const q = linkSearch.trim().toLowerCase()
+                                            if (!q) return true
+                                            const label = (item.title || item.name || item.original_name || '').toLowerCase()
+                                            const type = (item.doc_type || item.file_type || '').toLowerCase()
+                                            return label.includes(q) || type.includes(q)
+                                        })
+                                        .map((item) => {
+                                            const isLinkedHere = Number(item.project_id) === Number(project.id)
+                                            const title = item.title || item.name || item.original_name
+                                            const sub = linkModalType === 'doc'
+                                                ? `${(item.doc_type || 'doc').toUpperCase()} · ${item.status || 'draft'}${item.project?.name ? ` · Project: ${item.project.name}` : ''}`
+                                                : `${item.formatted_size || item.file_type || 'file'}${item.folder?.name ? ` · Folder: ${item.folder.name}` : ''}${item.project?.name ? ` · Project: ${item.project.name}` : ''}`
+                                            return (
+                                                <li key={item.id} className="row between" style={{ gap: 'var(--s-3)' }}>
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <strong className="d-block" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</strong>
+                                                        <span className="meta">{sub}</span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className={`btn btn--sm ${isLinkedHere ? '' : 'btn--primary'}`}
+                                                        disabled={linkingId === item.id}
+                                                        onClick={() => handleToggleLinkItem(item, !isLinkedHere)}
+                                                    >
+                                                        {linkingId === item.id ? 'Saving…' : isLinkedHere ? 'Unlink' : 'Link'}
+                                                    </button>
+                                                </li>
+                                            )
+                                        })}
+                                </ul>
+                            )}
+                        </div>
+                        <div className="modal-foot">
+                            <button type="button" className="btn" onClick={() => setLinkModalType(null)}>
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Native File Viewer Modal */}
             <NativeFileViewer file={viewerFile} onClose={() => setViewerFile(null)} />
         </div>

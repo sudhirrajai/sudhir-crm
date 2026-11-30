@@ -38,8 +38,8 @@ class FileManagerController extends Controller
 
         $folderId = $request->get('folder_id', 'root');
 
-        // Current Folder Filter (if not global search)
-        if (!$request->filled('search')) {
+        // Current Folder Filter (if not global search and not requesting all)
+        if (!$request->filled('search') && $folderId !== 'all') {
             if ($folderId === 'root' || empty($folderId)) {
                 $fileQuery->whereNull('folder_id');
                 $folderQuery->whereNull('parent_id');
@@ -185,10 +185,12 @@ class FileManagerController extends Controller
 
         $customName = $request->input('name') ?: pathinfo($origName, PATHINFO_FILENAME);
 
+        $folder = $request->input('folder_id') ? Folder::find($request->input('folder_id')) : null;
+
         $crmFile = CrmFile::create([
-            'folder_id' => $request->input('folder_id') ?: null,
-            'client_id' => $request->input('client_id') ?: null,
-            'project_id' => $request->input('project_id') ?: null,
+            'folder_id' => $folder?->id,
+            'client_id' => $request->input('client_id') ?: $folder?->client_id,
+            'project_id' => $request->input('project_id') ?: $folder?->project_id,
             'name' => $customName,
             'original_name' => $origName,
             'file_path' => $path,
@@ -209,7 +211,7 @@ class FileManagerController extends Controller
     public function updateFile(Request $request, CrmFile $file): JsonResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:200',
+            'name' => 'sometimes|required|string|max:200',
             'folder_id' => 'nullable|exists:folders,id',
             'client_id' => 'nullable|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
