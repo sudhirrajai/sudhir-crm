@@ -1407,15 +1407,37 @@ const ProjectDetail = () => {
             )}
             {/* Link Existing Document / File Modal */}
             {linkModalType && (
-                <div className="modal-backdrop" onClick={() => setLinkModalType(null)}>
-                    <div className="modal" style={{ maxWidth: '580px', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                    onClick={() => setLinkModalType(null)}
+                >
+                    <div
+                        className="modal"
+                        style={{ display: 'block', margin: 0, width: 'min(36rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
                         <div className="modal-head">
-                            <h3>{linkModalType === 'doc' ? 'Link Existing Document / BRD' : 'Link Existing File'}</h3>
-                            <button className="icon-btn" onClick={() => setLinkModalType(null)}>
-                                <svg className="icon" aria-hidden="true"><use href="#i-close" /></svg>
+                            <div>
+                                <h2>{linkModalType === 'doc' ? 'Link Existing Document / BRD' : 'Link Existing File'}</h2>
+                                <p>
+                                    {linkModalType === 'doc'
+                                        ? 'Attach an existing BRD, proposal, or document to this project.'
+                                        : 'Attach an existing uploaded file to this project.'}
+                                </p>
+                            </div>
+                            <button type="button" className="icon-btn icon-btn--sm" onClick={() => setLinkModalType(null)}>
+                                <svg className="icon" aria-hidden="true"><use href="#i-x" /></svg>
                             </button>
                         </div>
-                        <div className="modal-body">
+                        <div className="modal-body stack gap-4">
                             <div className="field">
                                 <input
                                     type="text"
@@ -1428,6 +1450,10 @@ const ProjectDetail = () => {
                             </div>
                             {loadingAvailable ? (
                                 <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0', textAlign: 'center' }}>Loading...</p>
+                            ) : availableItems.length === 0 ? (
+                                <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0', textAlign: 'center' }}>
+                                    {linkModalType === 'doc' ? 'No documents found.' : 'No uploaded files found.'}
+                                </p>
                             ) : (
                                 <ul className="list" style={{ maxHeight: '50vh', overflowY: 'auto' }}>
                                     {availableItems
@@ -1465,7 +1491,7 @@ const ProjectDetail = () => {
                             )}
                         </div>
                         <div className="modal-foot">
-                            <button type="button" className="btn" onClick={() => setLinkModalType(null)}>
+                            <button type="button" className="btn btn--primary" onClick={() => setLinkModalType(null)}>
                                 Done
                             </button>
                         </div>
