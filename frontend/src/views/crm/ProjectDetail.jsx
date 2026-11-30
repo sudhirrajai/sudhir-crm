@@ -23,19 +23,41 @@ const ProjectDetail = () => {
 
     // Modals
     const [taskModalOpen, setTaskModalOpen] = useState(false)
+    const [editingTask, setEditingTask] = useState(null)
+    const [taskSaving, setTaskSaving] = useState(false)
     const [newTask, setNewTask] = useState({
         title: '',
         category: 'Development',
         priority: 'medium',
         assignee: 'Lead Engineer',
+        due_date: '',
     })
 
     const [milestoneModalOpen, setMilestoneModalOpen] = useState(false)
+    const [editingMilestone, setEditingMilestone] = useState(null)
+    const [milestoneSaving, setMilestoneSaving] = useState(false)
     const [newMilestone, setNewMilestone] = useState({
         title: '',
         target_date: new Date().toISOString().split('T')[0],
         status: 'pending',
     })
+
+    const [hoursModalOpen, setHoursModalOpen] = useState(false)
+    const [hoursToAdd, setHoursToAdd] = useState('')
+    const [hoursSaving, setHoursSaving] = useState(false)
+
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape') {
+                setTaskModalOpen(false)
+                setMilestoneModalOpen(false)
+                setEditProjectModalOpen(false)
+                setHoursModalOpen(false)
+            }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [])
 
     const [editProjectModalOpen, setEditProjectModalOpen] = useState(false)
     const [editForm, setEditForm] = useState({
@@ -128,39 +150,78 @@ const ProjectDetail = () => {
         }
     }
 
-    // Add Task
-    const handleAddTask = async (e) => {
-        e.preventDefault()
-        if (!newTask.title.trim()) return
+    const handleOpenCreateTask = () => {
+        setEditingTask(null)
+        setNewTask({ title: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
+        setTaskModalOpen(true)
+    }
 
-        const item = {
-            id: 't_' + Date.now(),
-            title: newTask.title.trim(),
-            category: newTask.category.trim() || 'General',
-            priority: newTask.priority,
-            assignee: newTask.assignee.trim() || 'Lead',
-            completed: false,
+    const handleOpenEditTask = (task) => {
+        setEditingTask(task)
+        setNewTask({
+            title: task.title || '',
+            category: task.category || 'Development',
+            priority: task.priority || 'medium',
+            assignee: task.assignee || 'Lead Engineer',
+            due_date: task.due_date || '',
+        })
+        setTaskModalOpen(true)
+    }
+
+    // Create or Update Task
+    const handleSaveTask = async (e) => {
+        e.preventDefault()
+        if (!newTask.title.trim() || !project) return
+
+        let updatedTasks
+        if (editingTask) {
+            updatedTasks = tasks.map((t) =>
+                t.id === editingTask.id
+                    ? {
+                          ...t,
+                          title: newTask.title.trim(),
+                          category: newTask.category.trim() || 'General',
+                          priority: newTask.priority,
+                          assignee: newTask.assignee.trim() || 'Lead',
+                          due_date: newTask.due_date || null,
+                      }
+                    : t
+            )
+        } else {
+            const item = {
+                id: 't_' + Date.now(),
+                title: newTask.title.trim(),
+                category: newTask.category.trim() || 'General',
+                priority: newTask.priority,
+                assignee: newTask.assignee.trim() || 'Lead',
+                due_date: newTask.due_date || null,
+                completed: false,
+            }
+            updatedTasks = [...tasks, item]
         }
 
-        const updatedTasks = [...tasks, item]
         const newCompleted = updatedTasks.filter((t) => t.completed).length
-        const newProgress = Math.round((newCompleted / updatedTasks.length) * 100)
-
-        setProject((prev) => ({
-            ...prev,
-            tasks: updatedTasks,
-            progress: newProgress,
-        }))
-        setTaskModalOpen(false)
-        setNewTask({ title: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer' })
+        const newProgress = updatedTasks.length > 0 ? Math.round((newCompleted / updatedTasks.length) * 100) : 0
 
         try {
-            await apiUpdateProject(project.id, {
+            setTaskSaving(true)
+            const updated = await apiUpdateProject(project.id, {
                 tasks: updatedTasks,
                 progress: newProgress,
             })
+            setProject((prev) => ({
+                ...prev,
+                ...updated,
+                tasks: updated?.tasks ?? updatedTasks,
+                progress: updated?.progress ?? newProgress,
+            }))
+            setTaskModalOpen(false)
+            setEditingTask(null)
+            setNewTask({ title: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
         } catch (err) {
-            console.error('Failed to add task', err)
+            alert(err?.response?.data?.message || err?.message || 'Failed to save task')
+        } finally {
+            setTaskSaving(false)
         }
     }
 
@@ -207,29 +268,87 @@ const ProjectDetail = () => {
         }
     }
 
-    // Add Milestone
-    const handleAddMilestone = async (e) => {
-        e.preventDefault()
-        if (!newMilestone.title.trim()) return
+    const handleOpenCreateMilestone = () => {
+        setEditingMilestone(null)
+        setNewMilestone({ title: '', target_date: new Date().toISOString().split('T')[0], status: 'pending' })
+        setMilestoneModalOpen(true)
+    }
 
-        const item = {
-            id: 'm_' + Date.now(),
-            title: newMilestone.title.trim(),
-            target_date: newMilestone.target_date,
-            status: newMilestone.status,
+    const handleOpenEditMilestone = (m) => {
+        setEditingMilestone(m)
+        setNewMilestone({
+            title: m.title || '',
+            target_date: m.target_date || new Date().toISOString().split('T')[0],
+            status: m.status || 'pending',
+        })
+        setMilestoneModalOpen(true)
+    }
+
+    // Create or Update Milestone
+    const handleSaveMilestone = async (e) => {
+        e.preventDefault()
+        if (!newMilestone.title.trim() || !project) return
+
+        let updatedMilestones
+        if (editingMilestone) {
+            updatedMilestones = milestones.map((m) =>
+                m.id === editingMilestone.id
+                    ? {
+                          ...m,
+                          title: newMilestone.title.trim(),
+                          target_date: newMilestone.target_date,
+                          status: newMilestone.status,
+                      }
+                    : m
+            )
+        } else {
+            const item = {
+                id: 'm_' + Date.now(),
+                title: newMilestone.title.trim(),
+                target_date: newMilestone.target_date,
+                status: newMilestone.status,
+            }
+            updatedMilestones = [...milestones, item]
         }
 
-        const updatedMilestones = [...milestones, item]
-        setProject((prev) => ({ ...prev, milestones: updatedMilestones }))
-        setMilestoneModalOpen(false)
-        setNewMilestone({ title: '', target_date: new Date().toISOString().split('T')[0], status: 'pending' })
-
         try {
-            await apiUpdateProject(project.id, {
+            setMilestoneSaving(true)
+            const updated = await apiUpdateProject(project.id, {
                 milestones: updatedMilestones,
             })
+            setProject((prev) => ({
+                ...prev,
+                ...updated,
+                milestones: updated?.milestones ?? updatedMilestones,
+            }))
+            setMilestoneModalOpen(false)
+            setEditingMilestone(null)
+            setNewMilestone({ title: '', target_date: new Date().toISOString().split('T')[0], status: 'pending' })
         } catch (err) {
-            console.error('Failed to add milestone', err)
+            alert(err?.response?.data?.message || err?.message || 'Failed to save milestone')
+        } finally {
+            setMilestoneSaving(false)
+        }
+    }
+
+    // Quick Log Hours
+    const handleLogHours = async (e) => {
+        e.preventDefault()
+        const addVal = parseFloat(hoursToAdd)
+        if (!addVal || addVal <= 0 || !project) return
+        const nextTotal = Number((Number(project.total_hours_logged || 0) + addVal).toFixed(2))
+        try {
+            setHoursSaving(true)
+            const updated = await apiUpdateProject(project.id, {
+                total_hours_logged: nextTotal,
+            })
+            setProject((prev) => ({ ...prev, ...updated, total_hours_logged: updated?.total_hours_logged ?? nextTotal }))
+            setHoursToAdd('')
+            setHoursModalOpen(false)
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Failed to log hours')
+        } finally {
+            setHoursSaving(false)
         }
     }
 
@@ -435,7 +554,14 @@ const ProjectDetail = () => {
                 <section className="card kpi-card span-3 xl-6" aria-label="Hours logged">
                     <div className="row between">
                         <span className="kpi-label">Logged Hours</span>
-                        <span className="kpi-aside">{isHourly ? `@ ${project.currency_code} ${project.rate}/hr` : 'Time tracking'}</span>
+                        <button
+                            type="button"
+                            className="btn btn--sm no-print"
+                            style={{ padding: '0.15rem 0.5rem', fontSize: '0.72rem', height: 'auto' }}
+                            onClick={() => setHoursModalOpen(true)}
+                        >
+                            + Log Hours
+                        </button>
                     </div>
                     <span className="kpi-value">{project.total_hours_logged || 0} h</span>
                     <div className="kpi-visual">
@@ -481,7 +607,7 @@ const ProjectDetail = () => {
                         <button
                             type="button"
                             className="btn btn--sm btn--primary no-print"
-                            onClick={() => setTaskModalOpen(true)}
+                            onClick={handleOpenCreateTask}
                         >
                             <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
                             Add Task
@@ -494,7 +620,7 @@ const ProjectDetail = () => {
                             <button
                                 type="button"
                                 className="btn btn--sm mt-2 no-print"
-                                onClick={() => setTaskModalOpen(true)}
+                                onClick={handleOpenCreateTask}
                             >
                                 + Add First Task
                             </button>
@@ -512,19 +638,32 @@ const ProjectDetail = () => {
                                     />
                                     <span className="task-title" style={{ textDecoration: task.completed ? 'line-through' : 'none' }}>
                                         {task.title}
-                                        <small>{task.category || 'General'} · Assigned to {task.assignee || 'Engineer'}</small>
+                                        <small>
+                                            {task.category || 'General'} · Assigned to {task.assignee || 'Engineer'}
+                                            {task.due_date ? ` · Due ${task.due_date}` : ''}
+                                        </small>
                                     </span>
                                     <span className={`prio ${PRIORITY_CLASSES[task.priority] || ''}`}>
                                         {task.priority || 'Normal'}
                                     </span>
-                                    <button
-                                        type="button"
-                                        className="icon-btn icon-btn--sm no-print"
-                                        title="Remove task"
-                                        onClick={() => handleDeleteTask(task.id)}
-                                    >
-                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
-                                    </button>
+                                    <div className="row gap-1 no-print">
+                                        <button
+                                            type="button"
+                                            className="icon-btn icon-btn--sm"
+                                            title="Edit task"
+                                            onClick={() => handleOpenEditTask(task)}
+                                        >
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit" /></svg>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="icon-btn icon-btn--sm"
+                                            title="Remove task"
+                                            onClick={() => handleDeleteTask(task.id)}
+                                        >
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                        </button>
+                                    </div>
                                 </li>
                             ))}
                         </ul>
@@ -542,7 +681,7 @@ const ProjectDetail = () => {
                             type="button"
                             className="icon-btn icon-btn--sm no-print"
                             title="Add Milestone"
-                            onClick={() => setMilestoneModalOpen(true)}
+                            onClick={handleOpenCreateMilestone}
                         >
                             <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
                         </button>
@@ -554,7 +693,7 @@ const ProjectDetail = () => {
                             <button
                                 type="button"
                                 className="btn btn--sm mt-2 no-print"
-                                onClick={() => setMilestoneModalOpen(true)}
+                                onClick={handleOpenCreateMilestone}
                             >
                                 + Add First Milestone
                             </button>
@@ -585,17 +724,24 @@ const ProjectDetail = () => {
                                                 </span>
                                             </time>
                                         </div>
-                                        <button
-                                            type="button"
-                                            className="icon-btn icon-btn--sm no-print"
-                                            title="Remove milestone"
-                                            onClick={(e) => {
-                                                e.stopPropagation()
-                                                handleDeleteMilestone(milestone.id)
-                                            }}
-                                        >
-                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
-                                        </button>
+                                        <div className="row gap-1 no-print" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                                type="button"
+                                                className="icon-btn icon-btn--sm"
+                                                title="Edit milestone"
+                                                onClick={() => handleOpenEditMilestone(milestone)}
+                                            >
+                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit" /></svg>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="icon-btn icon-btn--sm"
+                                                title="Remove milestone"
+                                                onClick={() => handleDeleteMilestone(milestone.id)}
+                                            >
+                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                            </button>
+                                        </div>
                                     </li>
                                 )
                             })}
@@ -771,7 +917,7 @@ const ProjectDetail = () => {
                 )}
             </div>
 
-            {/* Add Task Modal */}
+            {/* Add / Edit Task Modal */}
             {taskModalOpen && (
                 <div
                     style={{
@@ -787,13 +933,13 @@ const ProjectDetail = () => {
                 >
                     <div
                         className="modal"
-                        style={{ display: 'block', margin: 0, width: 'min(28rem, 100%)' }}
+                        style={{ display: 'block', margin: 0, width: 'min(30rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <form onSubmit={handleAddTask}>
+                        <form onSubmit={handleSaveTask}>
                             <div className="modal-head">
                                 <div>
-                                    <h2>Add Project Task</h2>
+                                    <h2>{editingTask ? 'Edit Project Task' : 'Add Project Task'}</h2>
                                     <p>Track a specific deliverable or action item.</p>
                                 </div>
                                 <button
@@ -806,7 +952,7 @@ const ProjectDetail = () => {
                             </div>
                             <div className="modal-body stack gap-4">
                                 <div className="field">
-                                    <label className="label">Task Title</label>
+                                    <label className="label">Task Title *</label>
                                     <input
                                         type="text"
                                         required
@@ -816,15 +962,26 @@ const ProjectDetail = () => {
                                         onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
                                     />
                                 </div>
-                                <div className="field">
-                                    <label className="label">Category / Module</label>
-                                    <input
-                                        type="text"
-                                        className="control"
-                                        placeholder="e.g. Backend, UI, DevOps, QA"
-                                        value={newTask.category}
-                                        onChange={(e) => setNewTask({ ...newTask, category: e.target.value })}
-                                    />
+                                <div className="row gap-3">
+                                    <div className="field grow">
+                                        <label className="label">Category / Module</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            placeholder="e.g. Backend, UI, DevOps, QA"
+                                            value={newTask.category}
+                                            onChange={(e) => setNewTask({ ...newTask, category: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field grow">
+                                        <label className="label">Due Date</label>
+                                        <input
+                                            type="date"
+                                            className="control"
+                                            value={newTask.due_date || ''}
+                                            onChange={(e) => setNewTask({ ...newTask, due_date: e.target.value })}
+                                        />
+                                    </div>
                                 </div>
                                 <div className="row gap-3">
                                     <div className="field grow">
@@ -854,8 +1011,8 @@ const ProjectDetail = () => {
                                 <button type="button" className="btn" onClick={() => setTaskModalOpen(false)}>
                                     Cancel
                                 </button>
-                                <button type="submit" className="btn btn--primary">
-                                    Add Task
+                                <button type="submit" className="btn btn--primary" disabled={taskSaving}>
+                                    {taskSaving ? 'Saving…' : editingTask ? 'Save Task' : 'Add Task'}
                                 </button>
                             </div>
                         </form>
@@ -863,7 +1020,7 @@ const ProjectDetail = () => {
                 </div>
             )}
 
-            {/* Add Milestone Modal */}
+            {/* Add / Edit Milestone Modal */}
             {milestoneModalOpen && (
                 <div
                     style={{
@@ -879,13 +1036,13 @@ const ProjectDetail = () => {
                 >
                     <div
                         className="modal"
-                        style={{ display: 'block', margin: 0, width: 'min(28rem, 100%)' }}
+                        style={{ display: 'block', margin: 0, width: 'min(28rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <form onSubmit={handleAddMilestone}>
+                        <form onSubmit={handleSaveMilestone}>
                             <div className="modal-head">
                                 <div>
-                                    <h2>Add Milestone</h2>
+                                    <h2>{editingMilestone ? 'Edit Milestone' : 'Add Milestone'}</h2>
                                     <p>Key delivery date or milestone phase.</p>
                                 </div>
                                 <button
@@ -898,7 +1055,7 @@ const ProjectDetail = () => {
                             </div>
                             <div className="modal-body stack gap-4">
                                 <div className="field">
-                                    <label className="label">Milestone Title</label>
+                                    <label className="label">Milestone Title *</label>
                                     <input
                                         type="text"
                                         required
@@ -919,7 +1076,7 @@ const ProjectDetail = () => {
                                     />
                                 </div>
                                 <div className="field">
-                                    <label className="label">Initial Status</label>
+                                    <label className="label">Status</label>
                                     <PicaSelect
                                         value={newMilestone.status}
                                         onChange={(e) => setNewMilestone({ ...newMilestone, status: e.target.value })}
@@ -935,8 +1092,70 @@ const ProjectDetail = () => {
                                 <button type="button" className="btn" onClick={() => setMilestoneModalOpen(false)}>
                                     Cancel
                                 </button>
-                                <button type="submit" className="btn btn--primary">
-                                    Save Milestone
+                                <button type="submit" className="btn btn--primary" disabled={milestoneSaving}>
+                                    {milestoneSaving ? 'Saving…' : editingMilestone ? 'Update Milestone' : 'Save Milestone'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Quick Log Hours Modal */}
+            {hoursModalOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                    onClick={() => setHoursModalOpen(false)}
+                >
+                    <div
+                        className="modal"
+                        style={{ display: 'block', margin: 0, width: 'min(24rem, 100%)' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <form onSubmit={handleLogHours}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>Log Project Hours</h2>
+                                    <p>Current total: {project.total_hours_logged || 0} h</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => setHoursModalOpen(false)}
+                                >
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                                </button>
+                            </div>
+                            <div className="modal-body stack gap-4">
+                                <div className="field">
+                                    <label className="label">Hours to Add *</label>
+                                    <input
+                                        type="number"
+                                        step="0.25"
+                                        min="0.25"
+                                        required
+                                        autoFocus
+                                        className="control"
+                                        placeholder="e.g. 2.5"
+                                        value={hoursToAdd}
+                                        onChange={(e) => setHoursToAdd(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                            <div className="modal-foot">
+                                <button type="button" className="btn" onClick={() => setHoursModalOpen(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={hoursSaving}>
+                                    {hoursSaving ? 'Logging…' : 'Add Hours'}
                                 </button>
                             </div>
                         </form>
