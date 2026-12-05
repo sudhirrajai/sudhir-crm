@@ -151,7 +151,7 @@ const ProjectDetail = () => {
             })
             setTimerTaskDesc('')
             setNowTick(Date.now())
-            await fetchProject()
+            await fetchProject(true)
         } catch (err) {
             alert('Failed to start timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
         } finally {
@@ -163,7 +163,7 @@ const ProjectDetail = () => {
         setTimerSaving(true)
         try {
             await apiPauseTimeLog(logId)
-            await fetchProject()
+            await fetchProject(true)
         } catch (err) {
             alert('Failed to pause timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
         } finally {
@@ -176,7 +176,7 @@ const ProjectDetail = () => {
         try {
             await apiResumeTimeLog(logId)
             setNowTick(Date.now())
-            await fetchProject()
+            await fetchProject(true)
         } catch (err) {
             alert('Failed to resume timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
         } finally {
@@ -188,7 +188,7 @@ const ProjectDetail = () => {
         setTimerSaving(true)
         try {
             await apiStopTimeLog(logId)
-            await fetchProject()
+            await fetchProject(true)
         } catch (err) {
             alert('Failed to stop timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
         } finally {
@@ -243,7 +243,7 @@ const ProjectDetail = () => {
             }
             setTimeLogModalOpen(false)
             setEditingTimeLog(null)
-            await fetchProject()
+            await fetchProject(true)
         } catch (err) {
             alert('Failed to save time log: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
         } finally {
@@ -255,7 +255,7 @@ const ProjectDetail = () => {
         if (!window.confirm('Delete this time log?')) return
         try {
             await apiDeleteTimeLog(logId)
-            await fetchProject()
+            await fetchProject(true)
         } catch (err) {
             alert('Failed to delete time log: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
         }
@@ -275,9 +275,9 @@ const ProjectDetail = () => {
         deadline: '',
     })
 
-    const fetchProject = async () => {
+    const fetchProject = async (silent = false) => {
         try {
-            setLoading(true)
+            if (!silent) setLoading(true)
             setError(null)
             const data = await apiGetProject(id)
             if (data) {
@@ -691,7 +691,51 @@ const ProjectDetail = () => {
                     <svg className="icon icon--sm" aria-hidden="true"><use href="#i-chevron-left" /></svg>
                     <span>Back to all projects</span>
                 </Link>
-                <div className="row gap-2">
+                <div className="row gap-2" style={{ flexWrap: 'wrap' }}>
+                    {activeTimerLog ? (
+                        <div className="row gap-1" style={{ background: 'var(--surface-2)', padding: '0.2rem 0.45rem', borderRadius: 'var(--r-md)', border: '1px solid var(--surface-3)' }}>
+                            <span className={`status ${activeTimerLog.status === 'running' ? 'is-good' : 'is-wait'}`}>
+                                {formatHMS(getLiveSeconds(activeTimerLog))}
+                            </span>
+                            {activeTimerLog.status === 'running' ? (
+                                <button
+                                    type="button"
+                                    className="btn btn--sm"
+                                    disabled={timerSaving}
+                                    onClick={() => handlePauseTimer(activeTimerLog.id)}
+                                >
+                                    Pause
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="btn btn--sm btn--primary"
+                                    disabled={timerSaving}
+                                    onClick={() => handleResumeTimer(activeTimerLog.id)}
+                                >
+                                    Resume
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="btn btn--sm"
+                                disabled={timerSaving}
+                                onClick={() => handleStopTimer(activeTimerLog.id)}
+                            >
+                                Stop
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            className="btn"
+                            disabled={timerSaving}
+                            onClick={() => handleStartTimer()}
+                            title="Quick-start project timer"
+                        >
+                            {timerSaving ? 'Starting…' : '▶ Start Timer'}
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="btn"
