@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
 import {
     apiGetInvoices,
@@ -7,6 +7,7 @@ import {
     apiGetProjects,
     apiGetCurrencies,
     apiCreateInvoice,
+    apiUpdateInvoice,
     apiDeleteInvoice,
     apiMarkInvoicePaid,
     apiShareInvoice,
@@ -35,6 +36,7 @@ const QUICK_CATEGORY_SUGGESTIONS = [
 
 const Invoices = () => {
     const navigate = useNavigate()
+    const [searchParams, setSearchParams] = useSearchParams()
     const [invoices, setInvoices] = useState([])
     const [clients, setClients] = useState([])
     const [projects, setProjects] = useState([])
@@ -47,8 +49,9 @@ const Invoices = () => {
     const [currencyFilter, setCurrencyFilter] = useState('ALL')
     const [searchFilter, setSearchFilter] = useState('')
 
-    // Modal state for Create Invoice
+    // Modal state for Create / Edit Invoice
     const [createDialogOpen, setCreateDialogOpen] = useState(false)
+    const [editingInvoice, setEditingInvoice] = useState(null)
     const [submitting, setSubmitting] = useState(false)
     const [formData, setFormData] = useState({
         client_id: '',
@@ -311,6 +314,7 @@ const Invoices = () => {
     const convertedTotalBase = totalDue * exchangeRateToBase
 
     const handleOpenCreate = () => {
+        setEditingInvoice(null)
         const invNum = `INV-${new Date().getFullYear()}-${String(invoices.length + 1).padStart(4, '0')}`
         const initialClient = clients[0]
         setFormData({
@@ -332,15 +336,59 @@ const Invoices = () => {
         setCreateDialogOpen(true)
     }
 
+    const handleOpenEdit = (inv) => {
+        setEditingInvoice(inv)
+        setFormData({
+            client_id: inv.client_id || '',
+            project_id: inv.project_id || '',
+            category: inv.category || 'Web & App Development',
+            invoice_number: inv.invoice_number || '',
+            currency_code: inv.currency_code || 'USD',
+            issue_date: inv.issue_date ? String(inv.issue_date).split('T')[0] : new Date().toISOString().split('T')[0],
+            due_date: inv.due_date ? String(inv.due_date).split('T')[0] : new Date().toISOString().split('T')[0],
+            tax_rate: inv.tax_rate ?? 0,
+            discount: inv.discount ?? 0,
+            status: inv.status || 'sent',
+            payment_method: inv.payment_method || 'Direct Bank Wire / UPI / Stripe',
+            notes: inv.notes ?? '',
+            items: Array.isArray(inv.items) && inv.items.length > 0
+                ? inv.items.map((it) => ({
+                    description: it.description || '',
+                    quantity: it.quantity ?? 1,
+                    unit_price: it.unit_price ?? 0,
+                }))
+                : [{ description: '', quantity: 1, unit_price: 0 }],
+        })
+        setShowHourlyHelper(false)
+        setCreateDialogOpen(true)
+    }
+
+    useEffect(() => {
+        const editId = searchParams.get('edit')
+        if (editId && invoices.length > 0) {
+            const target = invoices.find((inv) => String(inv.id) === String(editId))
+            if (target) {
+                handleOpenEdit(target)
+                searchParams.delete('edit')
+                setSearchParams(searchParams, { replace: true })
+            }
+        }
+    }, [searchParams, invoices])
+
     const handleSaveInvoice = async (e) => {
         e.preventDefault()
         try {
             setSubmitting(true)
-            await apiCreateInvoice(formData)
+            if (editingInvoice) {
+                await apiUpdateInvoice(editingInvoice.id, formData)
+            } else {
+                await apiCreateInvoice(formData)
+            }
             setCreateDialogOpen(false)
+            setEditingInvoice(null)
             fetchAll()
         } catch (err) {
-            alert(err?.response?.data?.message || 'Failed to create invoice')
+            alert(err?.response?.data?.message || `Failed to ${editingInvoice ? 'update' : 'create'} invoice`)
         } finally {
             setSubmitting(false)
         }
@@ -590,6 +638,14 @@ const Invoices = () => {
                                                     >
                                                         <svg className="icon icon--sm" aria-hidden="true"><use href="#i-file"/></svg>
                                                     </button>
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Edit Invoice"
+                                                        onClick={() => handleOpenEdit(inv)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit"/></svg>
+                                                    </button>
                                                     {!isPaid && (
                                                         <button
                                                             type="button"
@@ -636,13 +692,16 @@ const Invoices = () => {
                         <form onSubmit={handleSaveInvoice}>
                             <div className="modal-head">
                                 <div>
-                                    <h2>New Invoice</h2>
+                                    <h2>{editingInvoice ? `Edit Invoice ${editingInvoice.invoice_number}` : 'New Invoice'}</h2>
                                     <p>Multi-currency billing for projects, VPS subscriptions, retainers and hourly work.</p>
                                 </div>
                                 <button
                                     type="button"
                                     className="icon-btn icon-btn--sm"
-                                    onClick={() => setCreateDialogOpen(false)}
+                                    onClick={() => {
+                                        setCreateDialogOpen(false)
+                                        setEditingInvoice(null)
+                                    }}
                                 >
                                     <svg className="icon" aria-hidden="true"><use href="#i-x"/></svg>
                                     <span className="sr-only">Close</span>
@@ -747,6 +806,21 @@ const Invoices = () => {
                                         required
                                         value={formData.due_date}
                                         onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Status</label>
+                                    <PicaSelect
+                                        value={formData.status}
+                                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                                        options={[
+                                            { value: 'draft', label: 'Draft' },
+                                            { value: 'sent', label: 'Sent / Pending' },
+                                            { value: 'paid', label: 'Paid' },
+                                            { value: 'overdue', label: 'Overdue' },
+                                            { value: 'cancelled', label: 'Cancelled' },
+                                        ]}
                                     />
                                 </div>
                             </div>
@@ -947,6 +1021,18 @@ const Invoices = () => {
                                 </div>
                             </div>
 
+                            {/* Notes / Description */}
+                            <div className="field mt-4">
+                                <label className="label">Invoice Description / Notes</label>
+                                <textarea
+                                    className="control"
+                                    rows={3}
+                                    placeholder="Add scope summary, payment instructions, bank/UPI details, or notes shown on the invoice & PDF..."
+                                    value={formData.notes}
+                                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                                />
+                            </div>
+
                             {/* Totals & Dual Currency */}
                             <div className="grid mt-4" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-3)' }}>
                                 <div className="span-6 xl-12">
@@ -1001,11 +1087,20 @@ const Invoices = () => {
                             </div>
 
                             <div className="form-actions mt-4">
-                                <button type="button" className="btn" onClick={() => setCreateDialogOpen(false)}>
+                                <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() => {
+                                        setCreateDialogOpen(false)
+                                        setEditingInvoice(null)
+                                    }}
+                                >
                                     Cancel
                                 </button>
                                 <button type="submit" className="btn btn--primary" disabled={submitting}>
-                                    {submitting ? 'Creating…' : 'Create & Issue Invoice'}
+                                    {submitting
+                                        ? (editingInvoice ? 'Saving…' : 'Creating…')
+                                        : (editingInvoice ? 'Save Changes' : 'Create & Issue Invoice')}
                                 </button>
                             </div>
                         </form>

@@ -156,10 +156,13 @@ class InvoiceController extends Controller
         $total = max(0, $subtotal - $discount + $taxAmount);
 
         return DB::transaction(function () use ($invoice, $validated, $currencySymbol, $subtotal, $taxRate, $taxAmount, $discount, $total) {
+            $oldHours = (float) $invoice->items()->sum('quantity');
+
             $invoice->update([
                 'client_id' => $validated['client_id'],
                 'project_id' => $validated['project_id'] ?? null,
                 'category' => !empty($validated['category']) ? $validated['category'] : ($validated['project_id'] ? 'Project Development' : 'General Service'),
+                'invoice_number' => $validated['invoice_number'],
                 'currency_code' => $validated['currency_code'],
                 'currency_symbol' => $currencySymbol,
                 'issue_date' => $validated['issue_date'],
@@ -186,12 +189,17 @@ class InvoiceController extends Controller
                 ]);
             }
 
-            // If linked to an hourly project, update total_hours_logged
+            // If linked to an hourly project, adjust total_hours_logged by the delta
             if ($invoice->project_id) {
                 $project = \App\Models\Project::find($invoice->project_id);
                 if ($project && $project->billing_type === 'hourly') {
-                    $totalHours = array_sum(array_column($validated['items'], 'quantity'));
-                    $project->increment('total_hours_logged', $totalHours);
+                    $newTotalHours = (float) array_sum(array_column($validated['items'], 'quantity'));
+                    $hoursDelta = $newTotalHours - $oldHours;
+                    if ($hoursDelta > 0) {
+                        $project->increment('total_hours_logged', $hoursDelta);
+                    } elseif ($hoursDelta < 0) {
+                        $project->decrement('total_hours_logged', min((float) $project->total_hours_logged, abs($hoursDelta)));
+                    }
                 }
             }
 

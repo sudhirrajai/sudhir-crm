@@ -155,6 +155,10 @@ const InvoiceDetail = () => {
                         <svg className="icon" aria-hidden="true" style={{ transform: 'rotate(90deg)' }}><use href="#i-chevron-down"/></svg>
                         All invoices
                     </button>
+                    <button type="button" className="btn" onClick={() => navigate(`/invoices?edit=${invoice.id}`)} title="Edit Invoice">
+                        <svg className="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                        Edit
+                    </button>
                     <button type="button" className="btn" onClick={handleShare} title="Copy Public Share Link">
                         {shareCopied ? <PiCheckBold style={{ color: '#10B981' }} /> : <PiShareNetworkBold />}
                         {shareCopied ? 'Link Copied!' : 'Share Link'}
