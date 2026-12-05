@@ -116,6 +116,8 @@ const Clients = () => {
                 payment_terms: formData.payment_terms || 'Net 15',
                 status: formData.status || 'active',
                 notes: formData.notes || null,
+                portal_enabled: !!formData.portal_enabled,
+                ...(formData.portal_password ? { portal_password: formData.portal_password } : {}),
             }
             if (editingClient) {
                 await apiUpdateClient(editingClient.id, payload)
