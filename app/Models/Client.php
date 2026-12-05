@@ -23,7 +23,24 @@ class Client extends Model
         'payment_terms',
         'status',
         'notes',
+        'portal_enabled',
+        'portal_password',
+        'portal_token',
+        'portal_last_login_at',
     ];
+
+    protected $hidden = [
+        'portal_password',
+        'portal_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'portal_enabled' => 'boolean',
+            'portal_last_login_at' => 'datetime',
+        ];
+    }
 
     public function projects(): HasMany
     {

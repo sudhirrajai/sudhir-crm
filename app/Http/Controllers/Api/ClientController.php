@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class ClientController extends Controller
 {
@@ -56,7 +57,16 @@ class ClientController extends Controller
             'payment_terms' => 'nullable|string|max:50',
             'status' => 'required|in:active,inactive,lead',
             'notes' => 'nullable|string',
+            'portal_enabled' => 'nullable|boolean',
+            'portal_password' => 'nullable|string|min:6|max:100',
         ]);
+
+        if (!empty($validated['portal_password'])) {
+            $validated['portal_password'] = Hash::make($validated['portal_password']);
+        } else {
+            unset($validated['portal_password']);
+        }
+        $validated['portal_enabled'] = (bool) ($validated['portal_enabled'] ?? false);
 
         $client = Client::create($validated);
         return response()->json($client, 201);
@@ -89,7 +99,22 @@ class ClientController extends Controller
             'payment_terms' => 'nullable|string|max:50',
             'status' => 'required|in:active,inactive,lead',
             'notes' => 'nullable|string',
+            'portal_enabled' => 'nullable|boolean',
+            'portal_password' => 'nullable|string|min:6|max:100',
         ]);
+
+        if (!empty($validated['portal_password'])) {
+            $validated['portal_password'] = Hash::make($validated['portal_password']);
+        } else {
+            unset($validated['portal_password']);
+        }
+
+        if ($request->has('portal_enabled')) {
+            $validated['portal_enabled'] = (bool) $validated['portal_enabled'];
+            if (!$validated['portal_enabled']) {
+                $validated['portal_token'] = null;
+            }
+        }
 
         $client->update($validated);
         return response()->json($client);

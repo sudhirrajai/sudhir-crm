@@ -37,6 +37,18 @@ const authRoute = [
         component: lazy(() => import('@/views/crm/SharedInvoice')),
         authority: [],
     },
+    {
+        key: 'clientPortalLogin',
+        path: `/client-portal/login`,
+        component: lazy(() => import('@/views/crm/ClientPortalLogin')),
+        authority: [],
+    },
+    {
+        key: 'clientPortalDashboard',
+        path: `/client-portal`,
+        component: lazy(() => import('@/views/crm/ClientPortalDashboard')),
+        authority: [],
+    },
 ]
 
 export default authRoute

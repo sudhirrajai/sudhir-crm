@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientController;
+use App\Http\Controllers\Api\ClientPortalController;
 use App\Http\Controllers\Api\CurrencyController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DealController;
@@ -87,6 +88,14 @@ Route::put('/files/{file}', [FileManagerController::class, 'updateFile']);
 Route::delete('/files/{file}', [FileManagerController::class, 'deleteFile']);
 Route::get('/files/{file}/view', [FileManagerController::class, 'viewFile']);
 Route::get('/files/{file}/download', [FileManagerController::class, 'downloadFile']);
+
+// Client Portal (Client-facing login & scoped projects/invoices)
+Route::get('/client-portal/branding', [ClientPortalController::class, 'branding']);
+Route::post('/client-portal/login', [ClientPortalController::class, 'login']);
+Route::post('/client-portal/logout', [ClientPortalController::class, 'logout']);
+Route::get('/client-portal/dashboard', [ClientPortalController::class, 'dashboard']);
+Route::get('/client-portal/projects/{project}', [ClientPortalController::class, 'showProject']);
+Route::get('/client-portal/invoices/{invoice}/pdf', [ClientPortalController::class, 'downloadInvoicePdf']);
 
 // Protected user routes
 Route::middleware('auth:sanctum')->group(function () {

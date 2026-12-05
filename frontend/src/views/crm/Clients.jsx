@@ -33,6 +33,8 @@ const Clients = () => {
         payment_terms: 'Net 15',
         status: 'active',
         notes: '',
+        portal_enabled: false,
+        portal_password: '',
     })
 
     const fetchClients = async () => {
@@ -70,6 +72,8 @@ const Clients = () => {
             payment_terms: 'Net 15',
             status: 'active',
             notes: '',
+            portal_enabled: false,
+            portal_password: '',
         })
         setDialogOpen(true)
     }
@@ -89,6 +93,8 @@ const Clients = () => {
             payment_terms: client.payment_terms || 'Net 15',
             status: client.status || 'active',
             notes: client.notes || '',
+            portal_enabled: !!client.portal_enabled,
+            portal_password: '',
         })
         setDialogOpen(true)
     }
@@ -265,6 +271,11 @@ const Clients = () => {
                                                 <span className={`status ${client.status === 'active' ? 'is-good' : 'is-alert'}`}>
                                                     {client.status || 'active'}
                                                 </span>
+                                                {client.portal_enabled && (
+                                                    <span className="badge ml-1" title="Client Portal Login Enabled">
+                                                        Portal
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="ta-r">
                                                 <div className="row gap-1" style={{ justifyContent: 'flex-end' }}>
@@ -425,6 +436,67 @@ const Clients = () => {
                                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                                         placeholder="Client preferences, payment preferences, or special rates…"
                                     />
+                                </div>
+
+                                <div className="field full inset" style={{ padding: 'var(--s-3) var(--s-4)' }}>
+                                    <div className="row between mb-2">
+                                        <strong className="t-sm">Client Portal Access</strong>
+                                        <button
+                                            type="button"
+                                            className="btn btn--sm"
+                                            onClick={() => {
+                                                const url = `${window.location.origin}/client-portal/login`
+                                                if (navigator.clipboard?.writeText) {
+                                                    navigator.clipboard.writeText(url)
+                                                } else {
+                                                    window.prompt('Client Portal URL:', url)
+                                                }
+                                            }}
+                                        >
+                                            Copy Portal URL
+                                        </button>
+                                    </div>
+                                    <label className="row gap-2 mb-3" style={{ cursor: 'pointer' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={!!formData.portal_enabled}
+                                            onChange={(e) => setFormData({ ...formData, portal_enabled: e.target.checked })}
+                                        />
+                                        <span className="t-sm">Allow this client to sign in to the Client Portal</span>
+                                    </label>
+                                    {formData.portal_enabled && (
+                                        <div className="field">
+                                            <label className="label">
+                                                Portal Password {editingClient ? '(leave blank to keep existing)' : '*'}
+                                            </label>
+                                            <div className="row gap-2">
+                                                <input
+                                                    type="text"
+                                                    className="control grow"
+                                                    required={!editingClient && formData.portal_enabled && !editingClient?.portal_enabled}
+                                                    minLength={6}
+                                                    value={formData.portal_password}
+                                                    onChange={(e) => setFormData({ ...formData, portal_password: e.target.value })}
+                                                    placeholder={editingClient ? 'Enter new password to reset...' : 'Min 6 characters'}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className="btn btn--sm"
+                                                    onClick={() => {
+                                                        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+                                                        let pwd = ''
+                                                        for (let i = 0; i < 10; i++) pwd += chars[Math.floor(Math.random() * chars.length)]
+                                                        setFormData({ ...formData, portal_password: pwd })
+                                                    }}
+                                                >
+                                                    Generate
+                                                </button>
+                                            </div>
+                                            <small className="t-xs t-3 d-block mt-1">
+                                                Login URL: {window.location.origin}/client-portal/login · Email: {formData.email || 'client email'}
+                                            </small>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
