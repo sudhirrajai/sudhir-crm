@@ -477,16 +477,23 @@ const Invoices = () => {
         })
     }, [invoices, statusFilter, currencyFilter, searchFilter])
 
-    // KPI sums
+    // Convert any invoice total to the configured base currency (e.g. INR)
+    const toBaseCurrency = (inv) => {
+        const currObj = currencies.find((c) => c.code === inv.currency_code)
+        const rate = currObj ? parseFloat(currObj.exchange_rate) : 1.0
+        return Number(inv.total || 0) * rate
+    }
+
+    // KPI sums in base currency
     const outstandingTotal = invoices
         .filter((i) => i.status === 'sent')
-        .reduce((sum, i) => sum + Number(i.total || 0), 0)
+        .reduce((sum, i) => sum + toBaseCurrency(i), 0)
     const overdueTotal = invoices
         .filter((i) => i.status === 'overdue')
-        .reduce((sum, i) => sum + Number(i.total || 0), 0)
+        .reduce((sum, i) => sum + toBaseCurrency(i), 0)
     const paidTotal = invoices
         .filter((i) => i.status === 'paid')
-        .reduce((sum, i) => sum + Number(i.total || 0), 0)
+        .reduce((sum, i) => sum + toBaseCurrency(i), 0)
 
     return (
         <div>
@@ -511,8 +518,10 @@ const Invoices = () => {
                 <section className="card card--accent kpi-card span-4 xl-12" aria-label="Outstanding">
                     <div className="row between top">
                         <div className="kpi">
-                            <span className="kpi-label">Outstanding</span>
-                            <span className="kpi-value">${outstandingTotal.toLocaleString()}</span>
+                            <span className="kpi-label">Outstanding ({baseCode})</span>
+                            <span className="kpi-value">
+                                {baseSymbol}{outstandingTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
                         </div>
                         <span className="kpi-icon"><svg className="icon" aria-hidden="true"><use href="#i-invoice"/></svg></span>
                     </div>
@@ -525,8 +534,10 @@ const Invoices = () => {
                 <section className="card kpi-card span-4 xl-12" aria-label="Overdue">
                     <div className="row between top">
                         <div className="kpi">
-                            <span className="kpi-label">Overdue</span>
-                            <span className="kpi-value">${overdueTotal.toLocaleString()}</span>
+                            <span className="kpi-label">Overdue ({baseCode})</span>
+                            <span className="kpi-value">
+                                {baseSymbol}{overdueTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
                         </div>
                         <span className="kpi-icon"><svg className="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
                     </div>
@@ -539,8 +550,10 @@ const Invoices = () => {
                 <section className="card kpi-card span-4 xl-12" aria-label="Paid, last 30 days">
                     <div className="row between top">
                         <div className="kpi">
-                            <span className="kpi-label">Paid Revenue</span>
-                            <span className="kpi-value">${paidTotal.toLocaleString()}</span>
+                            <span className="kpi-label">Paid Revenue ({baseCode})</span>
+                            <span className="kpi-value">
+                                {baseSymbol}{paidTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
                         </div>
                         <span className="kpi-icon"><svg className="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
                     </div>
