@@ -34,6 +34,15 @@ class Client extends Model
         'portal_token',
     ];
 
+    protected $appends = [
+        'has_portal_password',
+    ];
+
+    public function getHasPortalPasswordAttribute(): bool
+    {
+        return !empty($this->portal_password);
+    }
+
     protected function casts(): array
     {
         return [

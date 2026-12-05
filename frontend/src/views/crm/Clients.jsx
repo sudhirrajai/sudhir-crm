@@ -467,17 +467,17 @@ const Clients = () => {
                                     {formData.portal_enabled && (
                                         <div className="field">
                                             <label className="label">
-                                                Portal Password {editingClient ? '(leave blank to keep existing)' : '*'}
+                                                Portal Password {editingClient?.has_portal_password ? '(leave blank to keep existing)' : '*'}
                                             </label>
                                             <div className="row gap-2">
                                                 <input
                                                     type="text"
                                                     className="control grow"
-                                                    required={!editingClient && formData.portal_enabled && !editingClient?.portal_enabled}
+                                                    required={formData.portal_enabled && !editingClient?.has_portal_password}
                                                     minLength={6}
                                                     value={formData.portal_password}
                                                     onChange={(e) => setFormData({ ...formData, portal_password: e.target.value })}
-                                                    placeholder={editingClient ? 'Enter new password to reset...' : 'Min 6 characters'}
+                                                    placeholder={editingClient?.has_portal_password ? 'Enter new password to reset...' : 'Set portal password (min 6 chars)'}
                                                 />
                                                 <button
                                                     type="button"

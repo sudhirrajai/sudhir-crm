@@ -68,6 +68,12 @@ class ClientController extends Controller
         }
         $validated['portal_enabled'] = (bool) ($validated['portal_enabled'] ?? false);
 
+        if ($validated['portal_enabled'] && empty($validated['portal_password'])) {
+            return response()->json([
+                'message' => 'Please enter a Portal Password (min 6 characters) to enable Client Portal login.',
+            ], 422);
+        }
+
         $client = Client::create($validated);
         return response()->json($client, 201);
     }
@@ -113,6 +119,10 @@ class ClientController extends Controller
             $validated['portal_enabled'] = (bool) $validated['portal_enabled'];
             if (!$validated['portal_enabled']) {
                 $validated['portal_token'] = null;
+            } elseif (empty($validated['portal_password']) && empty($client->portal_password)) {
+                return response()->json([
+                    'message' => 'Please enter a Portal Password (min 6 characters) to enable Client Portal login.',
+                ], 422);
             }
         }
 

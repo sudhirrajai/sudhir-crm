@@ -31,9 +31,15 @@ class ClientPortalController extends Controller
 
         $client = Client::where('email', $request->email)->first();
 
-        if (!$client || !$client->portal_enabled || !$client->portal_password) {
+        if (!$client || !$client->portal_enabled) {
             return response()->json([
                 'message' => 'Client portal access is not enabled for this email.',
+            ], 403);
+        }
+
+        if (!$client->portal_password) {
+            return response()->json([
+                'message' => 'Portal password has not been set for this account yet. Please set a password in Clients settings.',
             ], 403);
         }
 
