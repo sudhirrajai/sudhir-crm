@@ -49,6 +49,8 @@ class InvoiceController extends Controller
             'status' => 'required|in:draft,sent,paid,overdue,cancelled',
             'payment_method' => 'nullable|string|max:50',
             'notes' => 'nullable|string',
+            'time_log_ids' => 'nullable|array',
+            'time_log_ids.*' => 'integer|exists:project_time_logs,id',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
@@ -101,8 +103,16 @@ class InvoiceController extends Controller
                 ]);
             }
 
-            // If linked to an hourly project, update total_hours_logged
-            if ($invoice->project_id) {
+            // Link any selected unbilled time logs to this invoice
+            if (!empty($validated['time_log_ids'])) {
+                \App\Models\ProjectTimeLog::whereIn('id', $validated['time_log_ids'])
+                    ->update([
+                        'invoice_id' => $invoice->id,
+                        'status' => 'completed',
+                        'started_at' => null,
+                    ]);
+            } elseif ($invoice->project_id) {
+                // If linked to an hourly project without explicit time logs, update total_hours_logged
                 $project = \App\Models\Project::find($invoice->project_id);
                 if ($project && $project->billing_type === 'hourly') {
                     $totalHours = array_sum(array_column($validated['items'], 'quantity'));
@@ -136,6 +146,8 @@ class InvoiceController extends Controller
             'status' => 'required|in:draft,sent,paid,overdue,cancelled',
             'payment_method' => 'nullable|string|max:50',
             'notes' => 'nullable|string',
+            'time_log_ids' => 'nullable|array',
+            'time_log_ids.*' => 'integer|exists:project_time_logs,id',
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',

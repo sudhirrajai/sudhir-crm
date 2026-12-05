@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\HostingController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ServerController;
+use App\Http\Controllers\Api\TimeLogController;
 use Illuminate\Support\Facades\Route;
 
 // Public Auth routes (Register is disabled as requested)
@@ -37,6 +38,13 @@ Route::apiResource('clients', ClientController::class);
 
 // Projects
 Route::apiResource('projects', ProjectController::class);
+Route::get('/projects/{project}/time-logs', [TimeLogController::class, 'index']);
+Route::post('/projects/{project}/time-logs', [TimeLogController::class, 'store']);
+Route::put('/time-logs/{timeLog}', [TimeLogController::class, 'update']);
+Route::post('/time-logs/{timeLog}/pause', [TimeLogController::class, 'pause']);
+Route::post('/time-logs/{timeLog}/resume', [TimeLogController::class, 'resume']);
+Route::post('/time-logs/{timeLog}/stop', [TimeLogController::class, 'stop']);
+Route::delete('/time-logs/{timeLog}', [TimeLogController::class, 'destroy']);
 
 // Deals / Pipelines
 Route::apiResource('deals', DealController::class);

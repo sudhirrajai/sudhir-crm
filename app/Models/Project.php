@@ -61,4 +61,9 @@ class Project extends Model
     {
         return $this->hasMany(CrmFile::class);
     }
+
+    public function timeLogs(): HasMany
+    {
+        return $this->hasMany(ProjectTimeLog::class)->orderBy('log_date', 'desc')->orderBy('id', 'desc');
+    }
 }

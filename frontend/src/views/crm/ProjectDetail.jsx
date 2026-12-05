@@ -2,7 +2,20 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
-import { apiGetProject, apiUpdateProject, apiGetDocuments, apiUpdateDocument, apiGetFiles, apiUpdateFile } from '@/services/CrmService'
+import {
+    apiGetProject,
+    apiUpdateProject,
+    apiGetDocuments,
+    apiUpdateDocument,
+    apiGetFiles,
+    apiUpdateFile,
+    apiCreateProjectTimeLog,
+    apiUpdateTimeLog,
+    apiPauseTimeLog,
+    apiResumeTimeLog,
+    apiStopTimeLog,
+    apiDeleteTimeLog,
+} from '@/services/CrmService'
 import { PiEyeBold } from 'react-icons/pi'
 
 const PRIORITY_CLASSES = {
@@ -46,6 +59,21 @@ const ProjectDetail = () => {
     const [hoursToAdd, setHoursToAdd] = useState('')
     const [hoursSaving, setHoursSaving] = useState(false)
 
+    // Time Tracker & Manual Time Logs
+    const [timerTaskDesc, setTimerTaskDesc] = useState('')
+    const [timerSaving, setTimerSaving] = useState(false)
+    const [nowTick, setNowTick] = useState(Date.now())
+    const [timeLogModalOpen, setTimeLogModalOpen] = useState(false)
+    const [editingTimeLog, setEditingTimeLog] = useState(null)
+    const [timeLogSaving, setTimeLogSaving] = useState(false)
+    const [timeLogForm, setTimeLogForm] = useState({
+        task_description: '',
+        log_date: new Date().toISOString().split('T')[0],
+        hours: '1',
+        minutes: '0',
+        is_billable: true,
+    })
+
     // Link Existing Docs / Files Modal
     const [linkModalType, setLinkModalType] = useState(null) // 'doc' | 'file' | null
     const [availableItems, setAvailableItems] = useState([])
@@ -60,12 +88,178 @@ const ProjectDetail = () => {
                 setMilestoneModalOpen(false)
                 setEditProjectModalOpen(false)
                 setHoursModalOpen(false)
+                setTimeLogModalOpen(false)
                 setLinkModalType(null)
             }
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
     }, [])
+
+    const timeLogs = project?.time_logs || []
+    const activeTimerLog = useMemo(
+        () => timeLogs.find((l) => l.status === 'running' || l.status === 'paused') || null,
+        [timeLogs]
+    )
+
+    useEffect(() => {
+        if (!activeTimerLog || activeTimerLog.status !== 'running') return
+        const interval = setInterval(() => setNowTick(Date.now()), 1000)
+        return () => clearInterval(interval)
+    }, [activeTimerLog?.id, activeTimerLog?.status])
+
+    const getLiveSeconds = (log) => {
+        if (!log) return 0
+        let total = Number(log.duration_seconds || 0)
+        if (log.status === 'running' && log.started_at) {
+            const startedMs = new Date(log.started_at).getTime()
+            if (!Number.isNaN(startedMs)) {
+                total += Math.max(0, Math.floor((nowTick - startedMs) / 1000))
+            }
+        }
+        return total
+    }
+
+    const formatHMS = (secs) => {
+        const s = Math.max(0, Math.floor(secs))
+        const h = Math.floor(s / 3600)
+        const m = Math.floor((s % 3600) / 60)
+        const rem = s % 60
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
+    }
+
+    const formatDurationShort = (secs) => {
+        const s = Math.max(0, Math.floor(secs))
+        const h = Math.floor(s / 3600)
+        const m = Math.floor((s % 3600) / 60)
+        if (h === 0 && m === 0) return `${s}s`
+        if (h === 0) return `${m}m`
+        return `${h}h ${m}m`
+    }
+
+    const handleStartTimer = async (e) => {
+        e?.preventDefault()
+        if (!project) return
+        const desc = timerTaskDesc.trim() || `${project.name} - Work Session`
+        setTimerSaving(true)
+        try {
+            await apiCreateProjectTimeLog(project.id, {
+                mode: 'timer',
+                task_description: desc,
+                log_date: new Date().toISOString().split('T')[0],
+                is_billable: true,
+            })
+            setTimerTaskDesc('')
+            setNowTick(Date.now())
+            await fetchProject()
+        } catch (err) {
+            alert('Failed to start timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setTimerSaving(false)
+        }
+    }
+
+    const handlePauseTimer = async (logId) => {
+        setTimerSaving(true)
+        try {
+            await apiPauseTimeLog(logId)
+            await fetchProject()
+        } catch (err) {
+            alert('Failed to pause timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setTimerSaving(false)
+        }
+    }
+
+    const handleResumeTimer = async (logId) => {
+        setTimerSaving(true)
+        try {
+            await apiResumeTimeLog(logId)
+            setNowTick(Date.now())
+            await fetchProject()
+        } catch (err) {
+            alert('Failed to resume timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setTimerSaving(false)
+        }
+    }
+
+    const handleStopTimer = async (logId) => {
+        setTimerSaving(true)
+        try {
+            await apiStopTimeLog(logId)
+            await fetchProject()
+        } catch (err) {
+            alert('Failed to stop timer: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setTimerSaving(false)
+        }
+    }
+
+    const handleOpenCreateTimeLog = () => {
+        setEditingTimeLog(null)
+        setTimeLogForm({
+            task_description: '',
+            log_date: new Date().toISOString().split('T')[0],
+            hours: '1',
+            minutes: '0',
+            is_billable: true,
+        })
+        setTimeLogModalOpen(true)
+    }
+
+    const handleOpenEditTimeLog = (log) => {
+        const totalSecs = Number(log.duration_seconds || 0)
+        const h = Math.floor(totalSecs / 3600)
+        const m = Math.round((totalSecs % 3600) / 60)
+        setEditingTimeLog(log)
+        setTimeLogForm({
+            task_description: log.task_description || '',
+            log_date: log.log_date ? String(log.log_date).split('T')[0] : new Date().toISOString().split('T')[0],
+            hours: String(h),
+            minutes: String(m),
+            is_billable: log.is_billable !== false,
+        })
+        setTimeLogModalOpen(true)
+    }
+
+    const handleSaveTimeLog = async (e) => {
+        e.preventDefault()
+        if (!project || !timeLogForm.task_description.trim()) return
+        setTimeLogSaving(true)
+        const payload = {
+            mode: 'manual',
+            task_description: timeLogForm.task_description.trim(),
+            log_date: timeLogForm.log_date,
+            hours: parseFloat(timeLogForm.hours) || 0,
+            minutes: parseFloat(timeLogForm.minutes) || 0,
+            is_billable: !!timeLogForm.is_billable,
+        }
+        try {
+            if (editingTimeLog) {
+                await apiUpdateTimeLog(editingTimeLog.id, payload)
+            } else {
+                await apiCreateProjectTimeLog(project.id, payload)
+            }
+            setTimeLogModalOpen(false)
+            setEditingTimeLog(null)
+            await fetchProject()
+        } catch (err) {
+            alert('Failed to save time log: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        } finally {
+            setTimeLogSaving(false)
+        }
+    }
+
+    const handleDeleteTimeLog = async (logId) => {
+        if (!window.confirm('Delete this time log?')) return
+        try {
+            await apiDeleteTimeLog(logId)
+            await fetchProject()
+        } catch (err) {
+            alert('Failed to delete time log: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        }
+    }
 
     const [editProjectModalOpen, setEditProjectModalOpen] = useState(false)
     const [editForm, setEditForm] = useState({
@@ -616,9 +810,9 @@ const ProjectDetail = () => {
                             type="button"
                             className="btn btn--sm no-print"
                             style={{ padding: '0.15rem 0.5rem', fontSize: '0.72rem', height: 'auto' }}
-                            onClick={() => setHoursModalOpen(true)}
+                            onClick={handleOpenCreateTimeLog}
                         >
-                            + Log Hours
+                            + Log Time
                         </button>
                     </div>
                     <span className="kpi-value">{project.total_hours_logged || 0} h</span>
@@ -947,6 +1141,193 @@ const ProjectDetail = () => {
                     )}
                 </section>
             </div>
+
+            {/* Time Tracker & Time Logs */}
+            <section className="card mb-6" aria-labelledby="timeTrackerTitle">
+                <div className="card-head">
+                    <div>
+                        <h2 className="card-title" id="timeTrackerTitle">Time Tracker & Work Logs</h2>
+                        <p className="card-sub">
+                            Start/pause a live timer or log hours manually with task descriptions — unbilled logs auto-load into new invoices.
+                        </p>
+                    </div>
+                    <div className="row gap-2 no-print">
+                        {timeLogs.some((l) => !l.invoice_id && l.is_billable && l.status !== 'running' && l.duration_seconds > 0) && (
+                            <Link to={`/invoices?project_id=${project.id}`} className="btn btn--sm btn--primary">
+                                Invoice Unbilled Time
+                            </Link>
+                        )}
+                        <button type="button" className="btn btn--sm" onClick={handleOpenCreateTimeLog}>
+                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
+                            Log Manually
+                        </button>
+                    </div>
+                </div>
+
+                {/* Live Timer Bar */}
+                <div className="inset mb-4 no-print" style={{ padding: 'var(--s-3) var(--s-4)' }}>
+                    {activeTimerLog ? (
+                        <div className="row between" style={{ flexWrap: 'wrap', gap: 'var(--s-3)' }}>
+                            <div>
+                                <div className="row gap-2">
+                                    <span className={`status ${activeTimerLog.status === 'running' ? 'is-good' : 'is-wait'}`}>
+                                        {activeTimerLog.status === 'running' ? 'Timer Running' : 'Paused'}
+                                    </span>
+                                    <strong>{activeTimerLog.task_description}</strong>
+                                </div>
+                                <span className="t-xs t-3">Started {activeTimerLog.log_date}</span>
+                            </div>
+                            <div className="row gap-3">
+                                <span className="mono fw-6" style={{ fontSize: '1.25rem', letterSpacing: '0.03em' }}>
+                                    {formatHMS(getLiveSeconds(activeTimerLog))}
+                                </span>
+                                {activeTimerLog.status === 'running' ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn--sm"
+                                        disabled={timerSaving}
+                                        onClick={() => handlePauseTimer(activeTimerLog.id)}
+                                    >
+                                        Pause
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="btn btn--sm btn--primary"
+                                        disabled={timerSaving}
+                                        onClick={() => handleResumeTimer(activeTimerLog.id)}
+                                    >
+                                        Resume
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className="btn btn--sm"
+                                    disabled={timerSaving}
+                                    onClick={() => handleStopTimer(activeTimerLog.id)}
+                                >
+                                    Stop & Save
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <form onSubmit={handleStartTimer} className="row gap-2" style={{ flexWrap: 'wrap' }}>
+                            <input
+                                type="text"
+                                className="control grow"
+                                placeholder="What task are you working on? (e.g. Payment gateway integration)"
+                                value={timerTaskDesc}
+                                onChange={(e) => setTimerTaskDesc(e.target.value)}
+                            />
+                            <button type="submit" className="btn btn--primary" disabled={timerSaving}>
+                                {timerSaving ? 'Starting…' : '▶ Start Timer'}
+                            </button>
+                        </form>
+                    )}
+                </div>
+
+                {timeLogs.length === 0 ? (
+                    <div style={{ padding: 'var(--s-5)', textAlign: 'center' }}>
+                        <p className="t-sm t-3">No time logs recorded yet. Start the timer above or log time manually.</p>
+                    </div>
+                ) : (
+                    <div className="table-wrap">
+                        <table className="table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Task Description</th>
+                                    <th scope="col">Duration</th>
+                                    <th scope="col">Billing</th>
+                                    <th scope="col" className="ta-r no-print">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {timeLogs.map((log) => {
+                                    const secs = getLiveSeconds(log)
+                                    const hrsDecimal = (secs / 3600).toFixed(2)
+                                    return (
+                                        <tr key={log.id}>
+                                            <td className="mono t-xs">
+                                                {log.log_date
+                                                    ? new Date(log.log_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+                                                    : '—'}
+                                            </td>
+                                            <td>
+                                                <strong>{log.task_description}</strong>
+                                                {log.status === 'running' && <span className="status is-good ml-2">Running</span>}
+                                                {log.status === 'paused' && <span className="status is-wait ml-2">Paused</span>}
+                                            </td>
+                                            <td className="mono">
+                                                <strong>{formatDurationShort(secs)}</strong>
+                                                <span className="t-xs t-3 ml-1">({hrsDecimal} h)</span>
+                                            </td>
+                                            <td>
+                                                {log.invoice_id ? (
+                                                    <Link to={`/invoice/${log.invoice_id}`} className="status is-good">
+                                                        Billed ({log.invoice?.invoice_number || `#${log.invoice_id}`})
+                                                    </Link>
+                                                ) : log.is_billable ? (
+                                                    <span className="status is-open">Unbilled</span>
+                                                ) : (
+                                                    <span className="status">Non-billable</span>
+                                                )}
+                                            </td>
+                                            <td className="ta-r no-print">
+                                                <div className="row gap-1" style={{ justifyContent: 'flex-end' }}>
+                                                    {log.status === 'running' && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn--sm"
+                                                            onClick={() => handlePauseTimer(log.id)}
+                                                        >
+                                                            Pause
+                                                        </button>
+                                                    )}
+                                                    {log.status === 'paused' && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn--sm"
+                                                            onClick={() => handleResumeTimer(log.id)}
+                                                        >
+                                                            Resume
+                                                        </button>
+                                                    )}
+                                                    {(log.status === 'running' || log.status === 'paused') && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn--sm"
+                                                            onClick={() => handleStopTimer(log.id)}
+                                                        >
+                                                            Stop
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Edit Time Log"
+                                                        onClick={() => handleOpenEditTimeLog(log)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit" /></svg>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="icon-btn icon-btn--sm"
+                                                        title="Delete Time Log"
+                                                        onClick={() => handleDeleteTimeLog(log.id)}
+                                                    >
+                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
 
             {/* Invoices List */}
             <div className="card mb-6">
@@ -1405,6 +1786,122 @@ const ProjectDetail = () => {
                     </div>
                 </div>
             )}
+            {/* Manual / Edit Time Log Modal */}
+            {timeLogModalOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                    onClick={() => {
+                        setTimeLogModalOpen(false)
+                        setEditingTimeLog(null)
+                    }}
+                >
+                    <div
+                        className="modal"
+                        style={{ display: 'block', margin: 0, width: 'min(28rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <form onSubmit={handleSaveTimeLog}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>{editingTimeLog ? 'Edit Time Log' : 'Log Time Manually'}</h2>
+                                    <p>Record time spent with a task description for project tracking & invoicing.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn icon-btn--sm"
+                                    onClick={() => {
+                                        setTimeLogModalOpen(false)
+                                        setEditingTimeLog(null)
+                                    }}
+                                >
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                                </button>
+                            </div>
+                            <div className="modal-body stack gap-4">
+                                <div className="field">
+                                    <label className="label">Task Description *</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        className="control"
+                                        placeholder="e.g. Built checkout API & webhook verification"
+                                        value={timeLogForm.task_description}
+                                        onChange={(e) => setTimeLogForm({ ...timeLogForm, task_description: e.target.value })}
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="field">
+                                    <label className="label">Date *</label>
+                                    <input
+                                        type="date"
+                                        required
+                                        className="control"
+                                        value={timeLogForm.log_date}
+                                        onChange={(e) => setTimeLogForm({ ...timeLogForm, log_date: e.target.value })}
+                                    />
+                                </div>
+                                <div className="row gap-3">
+                                    <div className="field grow">
+                                        <label className="label">Hours</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            className="control"
+                                            value={timeLogForm.hours}
+                                            onChange={(e) => setTimeLogForm({ ...timeLogForm, hours: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field grow">
+                                        <label className="label">Minutes</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="59"
+                                            step="1"
+                                            className="control"
+                                            value={timeLogForm.minutes}
+                                            onChange={(e) => setTimeLogForm({ ...timeLogForm, minutes: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+                                <label className="row gap-2" style={{ cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={timeLogForm.is_billable}
+                                        onChange={(e) => setTimeLogForm({ ...timeLogForm, is_billable: e.target.checked })}
+                                    />
+                                    <span className="t-sm">Billable (auto-include in new project invoices)</span>
+                                </label>
+                            </div>
+                            <div className="modal-foot">
+                                <button
+                                    type="button"
+                                    className="btn"
+                                    onClick={() => {
+                                        setTimeLogModalOpen(false)
+                                        setEditingTimeLog(null)
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={timeLogSaving}>
+                                    {timeLogSaving ? 'Saving…' : editingTimeLog ? 'Save Changes' : 'Log Time'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             {/* Link Existing Document / File Modal */}
             {linkModalType && (
                 <div

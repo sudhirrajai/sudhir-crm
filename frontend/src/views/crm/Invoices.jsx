@@ -11,6 +11,7 @@ import {
     apiDeleteInvoice,
     apiMarkInvoicePaid,
     apiShareInvoice,
+    apiGetProjectTimeLogs,
 } from '@/services/CrmService'
 import { apiGetProfile } from '@/services/AuthService'
 import { PiShareNetworkBold, PiCheckBold } from 'react-icons/pi'
@@ -66,8 +67,10 @@ const Invoices = () => {
         status: 'sent',
         payment_method: 'Direct Bank Wire / UPI / Stripe',
         notes: 'Thank you for your business. Please remit payment by the due date.',
+        time_log_ids: [],
         items: [{ description: '', quantity: 1, unit_price: 0 }],
     })
+    const [loadedTimeLogsCount, setLoadedTimeLogsCount] = useState(0)
 
     // Hourly Rate Helper
     const [showHourlyHelper, setShowHourlyHelper] = useState(false)
@@ -160,7 +163,7 @@ const Invoices = () => {
         }))
     }
 
-    const handleProjectChange = (projectId) => {
+    const handleProjectChange = async (projectId) => {
         const project = projects.find((p) => String(p.id) === String(projectId))
         if (project) {
             const isHourly = project.billing_type === 'hourly'
@@ -170,9 +173,45 @@ const Invoices = () => {
 
             setFormData((prev) => ({
                 ...prev,
+                client_id: project.client_id || prev.client_id,
                 project_id: projectId,
                 currency_code: project.currency_code || prev.currency_code,
                 category: project.name,
+                time_log_ids: [],
+            }))
+            setLoadedTimeLogsCount(0)
+
+            // Auto-load unbilled time logs for this project (when creating a new invoice)
+            if (!editingInvoice) {
+                try {
+                    const res = await apiGetProjectTimeLogs(project.id, { unbilled: 1 })
+                    const logs = res?.time_logs || []
+                    if (logs.length > 0) {
+                        const logItems = logs.map((l) => {
+                            const hrs = Math.max(0.01, Math.round((Number(l.duration_seconds || 0) / 3600) * 100) / 100)
+                            const dateStr = l.log_date ? String(l.log_date).split('T')[0] : ''
+                            return {
+                                description: `${l.task_description}${dateStr ? ` (${dateStr})` : ''}`,
+                                quantity: hrs,
+                                unit_price: rate,
+                            }
+                        })
+                        setFormData((prev) => ({
+                            ...prev,
+                            project_id: projectId,
+                            time_log_ids: logs.map((l) => l.id),
+                            items: logItems,
+                        }))
+                        setLoadedTimeLogsCount(logs.length)
+                        return
+                    }
+                } catch (err) {
+                    console.error('Failed to fetch unbilled time logs', err)
+                }
+            }
+
+            setFormData((prev) => ({
+                ...prev,
                 items:
                     prev.items.length === 1 && !prev.items[0].description
                         ? [
@@ -188,7 +227,8 @@ const Invoices = () => {
             }))
             if (isHourly) setShowHourlyHelper(true)
         } else {
-            setFormData((prev) => ({ ...prev, project_id: '' }))
+            setLoadedTimeLogsCount(0)
+            setFormData((prev) => ({ ...prev, project_id: '', time_log_ids: [] }))
         }
     }
 
@@ -330,8 +370,10 @@ const Invoices = () => {
             status: 'sent',
             payment_method: 'Direct Bank Wire / UPI / Stripe',
             notes: 'Thank you for your business. Please remit payment by the due date.',
+            time_log_ids: [],
             items: [{ description: '', quantity: 1, unit_price: 0 }],
         })
+        setLoadedTimeLogsCount(0)
         setShowHourlyHelper(false)
         setCreateDialogOpen(true)
     }
@@ -365,6 +407,7 @@ const Invoices = () => {
 
     useEffect(() => {
         const editId = searchParams.get('edit')
+        const projectIdParam = searchParams.get('project_id')
         if (editId && invoices.length > 0) {
             const target = invoices.find((inv) => String(inv.id) === String(editId))
             if (target) {
@@ -372,8 +415,15 @@ const Invoices = () => {
                 searchParams.delete('edit')
                 setSearchParams(searchParams, { replace: true })
             }
+        } else if (projectIdParam && projects.length > 0 && !loading) {
+            handleOpenCreate()
+            setTimeout(() => {
+                handleProjectChange(projectIdParam)
+            }, 0)
+            searchParams.delete('project_id')
+            setSearchParams(searchParams, { replace: true })
         }
-    }, [searchParams, invoices])
+    }, [searchParams, invoices, projects, loading])
 
     const handleSaveInvoice = async (e) => {
         e.preventDefault()
@@ -968,6 +1018,17 @@ const Invoices = () => {
 
                             {/* Itemized Line Items */}
                             <div className="mt-4" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-3)' }}>
+                                {loadedTimeLogsCount > 0 && (
+                                    <div className="alert mb-3">
+                                        <span className="glyph">
+                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-check" /></svg>
+                                        </span>
+                                        <div>
+                                            <strong>Auto-loaded {loadedTimeLogsCount} unbilled time log(s)</strong>
+                                            <p>These logged tasks and hours will be marked as billed once you save this invoice.</p>
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="row between mb-2">
                                     <strong className="t-sm">Itemized Billables</strong>
                                     <button type="button" className="btn btn--sm" onClick={handleAddItem}>

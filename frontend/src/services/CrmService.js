@@ -124,6 +124,58 @@ export async function apiDeleteProject(id) {
     })
 }
 
+export async function apiGetProjectTimeLogs(projectId, params) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/time-logs`,
+        method: 'get',
+        params,
+    })
+}
+
+export async function apiCreateProjectTimeLog(projectId, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/time-logs`,
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateTimeLog(id, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/time-logs/${id}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiPauseTimeLog(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/time-logs/${id}/pause`,
+        method: 'post',
+    })
+}
+
+export async function apiResumeTimeLog(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/time-logs/${id}/resume`,
+        method: 'post',
+    })
+}
+
+export async function apiStopTimeLog(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/time-logs/${id}/stop`,
+        method: 'post',
+    })
+}
+
+export async function apiDeleteTimeLog(id) {
+    return ApiService.fetchDataWithAxios({
+        url: `/time-logs/${id}`,
+        method: 'delete',
+    })
+}
+
 export async function apiGetDeals() {
     return ApiService.fetchDataWithAxios({
         url: '/deals',

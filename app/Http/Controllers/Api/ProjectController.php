@@ -56,7 +56,7 @@ class ProjectController extends Controller
 
     public function show(Project $project): JsonResponse
     {
-        $project->load(['client', 'invoices.items']);
+        $project->load(['client', 'invoices.items', 'timeLogs.invoice:id,invoice_number']);
 
         $project->milestones = $project->milestones ?? [];
         $project->tasks = $project->tasks ?? [];
