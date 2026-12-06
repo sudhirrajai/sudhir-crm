@@ -74,6 +74,12 @@ html.dark .auth-art .brand span {
     color: #0b0b0b !important;
 }
 
+.auth-art .brand-mark,
+[data-theme="dark"] .auth-art .brand-mark,
+html.dark .auth-art .brand-mark {
+    background-color: #0b0b0b !important;
+}
+
 [data-theme="dark"] .page-head .lede,
 [data-theme="dark"] .card-sub,
 [data-theme="dark"] .meta,
