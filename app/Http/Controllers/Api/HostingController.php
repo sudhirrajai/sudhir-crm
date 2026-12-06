@@ -118,6 +118,10 @@ class HostingController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        $validated['provider_cost'] = $validated['provider_cost'] ?? 0;
+        $validated['status'] = $validated['status'] ?? 'active';
+        $validated['auto_invoice'] = (bool) ($validated['auto_invoice'] ?? true);
+
         // Auto-fill server IP if linked to a server
         if (!empty($validated['server_id']) && empty($validated['server_ip'])) {
             $srv = Server::find($validated['server_id']);
@@ -150,6 +154,8 @@ class HostingController extends Controller
             'auto_invoice' => 'nullable|boolean',
             'notes' => 'nullable|string',
         ]);
+
+        $validated['provider_cost'] = $validated['provider_cost'] ?? 0;
 
         $subscription->update($validated);
         $subscription->load(['client:id,name,company_name,email,currency_code', 'server:id,name,provider,ip_address']);
