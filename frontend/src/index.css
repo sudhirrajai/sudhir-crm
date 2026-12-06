@@ -118,6 +118,11 @@ html.dark .page {
     color: var(--text, #f4f4f1);
 }
 
+.app {
+    background-color: var(--bg);
+    color: var(--text);
+}
+
 /* ==========================================================================
    WORD DOCUMENT & BRD PROSE STYLES (Light & Dark Theme)
    ========================================================================== */

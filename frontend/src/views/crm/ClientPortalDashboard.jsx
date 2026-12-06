@@ -264,7 +264,7 @@ const ClientPortalDashboard = () => {
             <PicaSprite />
             <a className="skip" href="#main">Skip to content</a>
 
-            <div className="app">
+            <div className="app" style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
                 {/* Pica Sidebar */}
                 <aside className={`sidebar ${drawerOpen ? 'is-open' : ''}`} id="sidebar" aria-label="Client portal navigation">
                     <div className="row between" style={{ paddingRight: 'var(--s-3)' }}>
