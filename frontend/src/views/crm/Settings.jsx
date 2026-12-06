@@ -26,10 +26,10 @@ const GEMINI_MODELS = [
 ]
 
 const GROQ_MODELS = [
-    { value: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile (Recommended · State of the Art)' },
-    { value: 'llama-3.1-70b-versatile', label: 'Llama 3.1 70B Versatile (Fast & Comprehensive)' },
-    { value: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B (High Context & MoE)' },
-    { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Ultra-fast response)' },
+    { value: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (Recommended · Fast & Clean Output)' },
+    { value: 'openai/gpt-oss-120b', label: 'OpenAI GPT-OSS 120B (Deep Reasoning)' },
+    { value: 'openai/gpt-oss-20b', label: 'OpenAI GPT-OSS 20B (Fast Reasoning)' },
+    { value: 'allam-2-7b', label: 'ALLaM 2 7B (Lightweight)' },
 ]
 
 const Settings = () => {
@@ -42,7 +42,7 @@ const Settings = () => {
     const [geminiKey, setGeminiKey] = useState('')
     const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash')
     const [groqKey, setGroqKey] = useState('')
-    const [groqModel, setGroqModel] = useState('llama-3.3-70b-versatile')
+    const [groqModel, setGroqModel] = useState('qwen/qwen3.8-27b')
     const [customInstructions, setCustomInstructions] = useState('')
 
     // Key visibility toggles
@@ -69,7 +69,7 @@ const Settings = () => {
                 const rawGeminiModel = resp.gemini_model || 'gemini-3.8-flash'
                 setGeminiModel(rawGeminiModel === 'gemini-2.0-flash' ? 'gemini-3.8-flash' : rawGeminiModel)
                 setGroqKey(resp.groq_api_key || '')
-                setGroqModel(resp.groq_model || 'llama-3.3-70b-versatile')
+                setGroqModel(resp.groq_model || 'qwen/qwen3.8-27b')
                 setCustomInstructions(resp.ai_custom_instructions || '')
             }
         } catch (err) {

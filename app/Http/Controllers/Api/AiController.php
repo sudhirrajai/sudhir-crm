@@ -24,7 +24,11 @@ class AiController extends Controller
             CrmSetting::set('gemini_model', 'gemini-2.5-flash', 'ai');
         }
         $groqKey = CrmSetting::get('groq_api_key', '');
-        $groqModel = CrmSetting::get('groq_model', 'llama-3.3-70b-versatile');
+        $groqModel = CrmSetting::get('groq_model', 'qwen/qwen3.8-27b');
+        if (in_array($groqModel, ['llama-3.1-70b-versatile', 'mixtral-8x7b-32768', 'llama-3.3-70b-versatile'], true)) {
+            $groqModel = 'qwen/qwen3.8-27b';
+            CrmSetting::set('groq_model', 'qwen/qwen3.8-27b', 'ai');
+        }
         $customPrompt = CrmSetting::get('ai_custom_instructions', '');
 
         return response()->json([
@@ -76,7 +80,7 @@ class AiController extends Controller
 
         if ($provider === 'groq') {
             $apiKey = $apiKey ?: CrmSetting::get('groq_api_key');
-            $model = $model ?: CrmSetting::get('groq_model', 'llama-3.3-70b-versatile');
+            $model = $model ?: CrmSetting::get('groq_model', 'qwen/qwen3.8-27b');
 
             if (empty($apiKey)) {
                 return response()->json(['success' => false, 'message' => 'Groq API Key is not set. Please provide a key.'], 422);
@@ -88,13 +92,14 @@ class AiController extends Controller
                     'messages' => [
                         ['role' => 'user', 'content' => 'Respond with "Groq Connected" and 1 brief sentence.']
                     ],
-                    'max_tokens' => 40,
+                    'max_tokens' => 150,
                 ], [
                     'Authorization' => 'Bearer ' . $apiKey,
                 ], 30);
 
                 if ($res['status'] >= 200 && $res['status'] < 300) {
-                    $reply = data_get($res['json'], 'choices.0.message.content', 'Connected successfully');
+                    $reply = data_get($res['json'], 'choices.0.message.content')
+                        ?: data_get($res['json'], 'choices.0.message.reasoning', 'Connected successfully');
                     return response()->json([
                         'success' => true,
                         'message' => 'Groq connection successful: ' . trim($reply),
@@ -215,7 +220,7 @@ PROMPT;
 
         if ($provider === 'groq') {
             $apiKey = CrmSetting::get('groq_api_key');
-            $model = $request->input('model') ?: CrmSetting::get('groq_model', 'llama-3.3-70b-versatile');
+            $model = $request->input('model') ?: CrmSetting::get('groq_model', 'qwen/qwen3.8-27b');
 
             if (empty($apiKey)) {
                 return response()->json([
