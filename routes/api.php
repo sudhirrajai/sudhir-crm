@@ -60,7 +60,7 @@ Route::get('/public/invoices/{token}/pdf', [InvoiceController::class, 'publicDow
 
 // VPS, Hosting Subscriptions & Server Margin Tracker
 Route::apiResource('servers', ServerController::class);
-Route::apiResource('hosting-subscriptions', HostingController::class);
+Route::apiResource('hosting-subscriptions', HostingController::class)->parameters(['hosting-subscriptions' => 'subscription']);
 Route::post('/hosting-subscriptions/{subscription}/generate-invoice', [HostingController::class, 'generateInvoice']);
 Route::post('/hosting-subscriptions/{subscription}/renew', [HostingController::class, 'renewSubscription']);
 
