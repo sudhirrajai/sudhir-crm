@@ -1,16 +1,29 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router'
 import useAuth from '@/auth/useAuth'
 import PicaSprite from '@/components/pica/PicaSprite'
 
 const SignIn = () => {
     const { signIn } = useAuth()
+    const [studio, setStudio] = useState(null)
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [keepSignedIn, setKeepSignedIn] = useState(true)
     const [loading, setLoading] = useState(false)
     const [errorMessage, setErrorMessage] = useState('')
+
+    useEffect(() => {
+        fetch('/api/client-portal/branding')
+            .then((r) => r.json())
+            .then((d) => {
+                if (d?.studio) setStudio(d.studio)
+            })
+            .catch(() => {})
+    }, [])
+
+    const brandName = studio?.business_name || 'SR Digital Labs'
+    const brandLogo = studio?.brand_logo || ''
 
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -35,13 +48,21 @@ const SignIn = () => {
             <main className="auth" id="main">
                 <div className="auth-form">
                     <Link to="/sign-in" className="brand">
-                        <span className="brand-mark" aria-hidden="true" />
-                        <span>Pica Studio</span>
+                        {brandLogo ? (
+                            <img
+                                src={brandLogo}
+                                alt={brandName}
+                                style={{ width: '1.75rem', height: '1.75rem', borderRadius: '0.45rem', objectFit: 'contain' }}
+                            />
+                        ) : (
+                            <span className="brand-mark" aria-hidden="true" />
+                        )}
+                        <span>{brandName}</span>
                     </Link>
                     <div className="auth-body">
                         <div>
                             <h1>Welcome back</h1>
-                            <p className="lede">Sign in to your Freelancer CRM workspace.</p>
+                            <p className="lede">Sign in to your {brandName} workspace.</p>
                         </div>
 
                         {errorMessage && (
@@ -122,15 +143,23 @@ const SignIn = () => {
                         </form>
                     </div>
                     <p className="auth-foot">
-                        © <span>{new Date().getFullYear()}</span> Freelancer CRM Studio · <Link to="/forgot-password">Forgot password?</Link>
+                        © <span>{new Date().getFullYear()}</span> {brandName} · <Link to="/forgot-password">Forgot password?</Link>
                     </p>
                 </div>
-                <aside className="auth-art" aria-label="About Pica">
-                    <span className="brand brand--doc">
-                        <span className="brand-mark" aria-hidden="true" />
-                        <span>Pica Studio</span>
+                <aside className="auth-art" aria-label={`About ${brandName}`} style={{ color: '#111111' }}>
+                    <span className="brand brand--doc" style={{ color: '#111111' }}>
+                        {brandLogo ? (
+                            <img
+                                src={brandLogo}
+                                alt={brandName}
+                                style={{ width: '1.75rem', height: '1.75rem', borderRadius: '0.45rem', objectFit: 'contain' }}
+                            />
+                        ) : (
+                            <span className="brand-mark" aria-hidden="true" />
+                        )}
+                        <span>{brandName}</span>
                     </span>
-                    <h2>Every metric your team needs, in one quiet workspace.</h2>
+                    <h2 style={{ color: '#111111' }}>Every metric your team needs, in one quiet workspace.</h2>
                     <div className="auth-tiles" aria-hidden="true">
                         <div className="auth-tile">
                             <small>Revenue this month</small>
