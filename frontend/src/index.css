@@ -58,6 +58,22 @@ html.dark .heading-text {
     color: #f4f4f1 !important;
 }
 
+/* Keep dark ink on yellow auth panel regardless of light/dark theme */
+.auth-art,
+.auth-art h2,
+.auth-art .brand,
+.auth-art .brand span,
+[data-theme="dark"] .auth-art,
+[data-theme="dark"] .auth-art h2,
+[data-theme="dark"] .auth-art .brand,
+[data-theme="dark"] .auth-art .brand span,
+html.dark .auth-art,
+html.dark .auth-art h2,
+html.dark .auth-art .brand,
+html.dark .auth-art .brand span {
+    color: #0b0b0b !important;
+}
+
 [data-theme="dark"] .page-head .lede,
 [data-theme="dark"] .card-sub,
 [data-theme="dark"] .meta,
