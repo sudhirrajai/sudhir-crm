@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\CrmFile;
 use App\Models\CrmSetting;
+use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\Project;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -126,12 +128,49 @@ class ClientPortalController extends Controller
         }
 
         $project->load([
+            'client:id,name,company_name,currency_code',
             'invoices.items',
-            'timeLogs:id,project_id,invoice_id,task_description,log_date,duration_seconds,status,is_billable',
-            'documents:id,project_id,title,doc_type,status,version,updated_at',
+            'timeLogs.invoice:id,invoice_number',
         ]);
 
-        return response()->json($project);
+        $project->milestones = $project->milestones ?? [];
+        $project->tasks = $project->tasks ?? [];
+
+        foreach ($project->invoices as $inv) {
+            if (empty($inv->share_token)) {
+                $inv->share_token = Str::random(32);
+                $inv->save();
+            }
+        }
+
+        $documents = Document::where('project_id', $project->id)
+            ->orWhere(function ($q) use ($project) {
+                if ($project->client_id) {
+                    $q->where('client_id', $project->client_id)->whereNull('project_id');
+                }
+            })
+            ->select('id', 'title', 'doc_type', 'status', 'version', 'updated_at', 'project_id', 'client_id')
+            ->orderBy('updated_at', 'desc')
+            ->get();
+
+        $files = CrmFile::where('project_id', $project->id)
+            ->orWhereHas('folder', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->orWhere(function ($q) use ($project) {
+                if ($project->client_id) {
+                    $q->where('client_id', $project->client_id)->whereNull('project_id');
+                }
+            })
+            ->select('id', 'name', 'original_name', 'file_size', 'file_type', 'file_path', 'created_at', 'project_id', 'client_id', 'folder_id')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $data = $project->toArray();
+        $data['documents'] = $documents;
+        $data['files'] = $files;
+
+        return response()->json($data);
     }
 
     public function downloadInvoicePdf(Request $request, Invoice $invoice)

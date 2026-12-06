@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import PicaSprite from '@/components/pica/PicaSprite'
+import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
+import { PiEyeBold } from 'react-icons/pi'
 
 const PORTAL_TOKEN_KEY = 'client_portal_token'
 
@@ -22,6 +24,7 @@ const ClientPortalDashboard = () => {
     const [selectedProject, setSelectedProject] = useState(null)
     const [projectDetail, setProjectDetail] = useState(null)
     const [loadingProject, setLoadingProject] = useState(false)
+    const [viewerFile, setViewerFile] = useState(null)
 
     const token = localStorage.getItem(PORTAL_TOKEN_KEY)
 
@@ -270,6 +273,8 @@ const ClientPortalDashboard = () => {
                             className="brand"
                             onClick={(e) => {
                                 e.preventDefault()
+                                setSelectedProject(null)
+                                setProjectDetail(null)
                                 setActiveTab('overview')
                                 setDrawerOpen(false)
                             }}
@@ -301,8 +306,10 @@ const ClientPortalDashboard = () => {
                             type="button"
                             className="nav-link"
                             style={{ width: '100%', textAlign: 'left', border: 'none', background: activeTab === 'overview' ? 'var(--surface-2)' : 'transparent' }}
-                            aria-current={activeTab === 'overview' ? 'page' : undefined}
+                            aria-current={!selectedProject && activeTab === 'overview' ? 'page' : undefined}
                             onClick={() => {
+                                setSelectedProject(null)
+                                setProjectDetail(null)
                                 setActiveTab('overview')
                                 setDrawerOpen(false)
                             }}
@@ -313,9 +320,11 @@ const ClientPortalDashboard = () => {
                         <button
                             type="button"
                             className="nav-link"
-                            style={{ width: '100%', textAlign: 'left', border: 'none', background: activeTab === 'projects' ? 'var(--surface-2)' : 'transparent' }}
-                            aria-current={activeTab === 'projects' ? 'page' : undefined}
+                            style={{ width: '100%', textAlign: 'left', border: 'none', background: (selectedProject || activeTab === 'projects') ? 'var(--surface-2)' : 'transparent' }}
+                            aria-current={(selectedProject || activeTab === 'projects') ? 'page' : undefined}
                             onClick={() => {
+                                setSelectedProject(null)
+                                setProjectDetail(null)
                                 setActiveTab('projects')
                                 setDrawerOpen(false)
                             }}
@@ -327,9 +336,11 @@ const ClientPortalDashboard = () => {
                         <button
                             type="button"
                             className="nav-link"
-                            style={{ width: '100%', textAlign: 'left', border: 'none', background: activeTab === 'invoices' ? 'var(--surface-2)' : 'transparent' }}
-                            aria-current={activeTab === 'invoices' ? 'page' : undefined}
+                            style={{ width: '100%', textAlign: 'left', border: 'none', background: !selectedProject && activeTab === 'invoices' ? 'var(--surface-2)' : 'transparent' }}
+                            aria-current={!selectedProject && activeTab === 'invoices' ? 'page' : undefined}
                             onClick={() => {
+                                setSelectedProject(null)
+                                setProjectDetail(null)
                                 setActiveTab('invoices')
                                 setDrawerOpen(false)
                             }}
@@ -377,7 +388,26 @@ const ClientPortalDashboard = () => {
                         <nav className="top-crumbs" aria-label="Breadcrumb">
                             <ol className="crumbs">
                                 <li><span>Client Portal</span></li>
-                                <li>{currentTabLabel}</li>
+                                {selectedProject ? (
+                                    <>
+                                        <li>
+                                            <a
+                                                href="#projects"
+                                                onClick={(e) => {
+                                                    e.preventDefault()
+                                                    setSelectedProject(null)
+                                                    setProjectDetail(null)
+                                                    setActiveTab('projects')
+                                                }}
+                                            >
+                                                Projects
+                                            </a>
+                                        </li>
+                                        <li>{selectedProject.name}</li>
+                                    </>
+                                ) : (
+                                    <li>{currentTabLabel}</li>
+                                )}
                             </ol>
                         </nav>
 
@@ -410,52 +440,463 @@ const ClientPortalDashboard = () => {
 
                     {/* Main Page Content */}
                     <main className="page" id="main">
-                        <div className="page-head">
-                            <div>
-                                <h1>Welcome, {client.name || client.company_name}</h1>
-                                <p className="lede">
-                                    {client.company_name ? `${client.company_name} · ` : ''}
-                                    Track your active projects, work logs, and invoices.
-                                </p>
-                            </div>
-                        </div>
+                        {selectedProject ? (
+                            (() => {
+                                const p = projectDetail || selectedProject
+                                const pInitials = (p.name || 'PR').substring(0, 2).toUpperCase()
+                                const pIsHourly = p.billing_type === 'hourly'
+                                const pTasks = p.tasks || []
+                                const pMilestones = p.milestones || []
+                                const pDoneTasks = pTasks.filter((t) => t.completed).length
+                                const pProgress = pTasks.length > 0 ? Math.round((pDoneTasks / pTasks.length) * 100) : (p.progress ?? 0)
+                                const pReached = pMilestones.filter((m) => m.status === 'reached').length
+                                const pInvoices = p.invoices || []
+                                const pTotalBilled = pInvoices.reduce((acc, inv) => acc + Number(inv.total || 0), 0)
+                                const pTimeLogs = p.time_logs || []
+                                const pDocs = p.documents || []
+                                const pFiles = p.files || []
+                                const pStatusBadge = {
+                                    in_progress: 'is-good',
+                                    completed: 'is-good',
+                                    review: 'is-wait',
+                                    not_started: 'is-open',
+                                    on_hold: 'is-alert',
+                                }[p.status] || 'is-open'
 
-                        {/* Pica KPI Grid */}
-                        <div className="grid kpi-row mb-6">
-                            <section className="card kpi-card span-3 xl-6">
-                                <span className="kpi-label">Total Projects</span>
-                                <span className="kpi-value">{stats.total_projects || 0}</span>
-                                <span className="t-xs t-3">{stats.active_projects || 0} active</span>
-                            </section>
-                            <section className="card kpi-card span-3 xl-6">
-                                <span className="kpi-label">Invoices</span>
-                                <span className="kpi-value">{stats.total_invoices || 0}</span>
-                                <span className="t-xs t-3">Issued to your account</span>
-                            </section>
-                            <section className="card kpi-card span-3 xl-6">
-                                <span className="kpi-label">Total Paid</span>
-                                <span className="kpi-value">
-                                    {currCode} {Number(stats.total_paid || 0).toLocaleString()}
-                                </span>
-                                <span className="t-xs t-3">Settled in full</span>
-                            </section>
-                            <section className="card card--accent kpi-card span-3 xl-6">
-                                <span className="kpi-label">Outstanding</span>
-                                <span className="kpi-value">
-                                    {currCode} {Number(stats.total_outstanding || 0).toLocaleString()}
-                                </span>
-                                <span className="t-xs t-3">Pending payment</span>
-                            </section>
-                        </div>
+                                return (
+                                    <div className="project-detail-view">
+                                        {/* Top Navigation & Actions */}
+                                        <div className="row between mb-4 no-print">
+                                            <button
+                                                type="button"
+                                                className="link row gap-1"
+                                                style={{ background: 'none', border: 'none', padding: 0 }}
+                                                onClick={() => {
+                                                    setSelectedProject(null)
+                                                    setProjectDetail(null)
+                                                }}
+                                            >
+                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+                                                <span>Back to all projects</span>
+                                            </button>
+                                            <button type="button" className="btn" onClick={() => window.print()}>
+                                                <svg className="icon" aria-hidden="true"><use href="#i-download" /></svg>
+                                                Print / PDF Report
+                                            </button>
+                                        </div>
 
-                        {activeTab === 'overview' && (
-                            <div className="stack gap-6">
-                                {renderProjectsCard()}
-                                {renderInvoicesCard()}
-                            </div>
+                                        {/* Pica Page Head */}
+                                        <div className="page-head">
+                                            <div>
+                                                <h1 className="row gap-3">
+                                                    <span className="project-logo is-yellow">{pInitials}</span>
+                                                    <span>{p.name}</span>
+                                                </h1>
+                                                <p className="lede">
+                                                    Client: <strong>{client.company_name || client.name}</strong> ·{' '}
+                                                    {p.start_date
+                                                        ? `Started ${new Date(p.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                                                        : 'Date not set'}{' '}
+                                                    ·{' '}
+                                                    {p.deadline
+                                                        ? `Due ${new Date(p.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                                                        : 'No deadline'}
+                                                </p>
+                                            </div>
+                                            <div className="page-actions">
+                                                <span className={`status ${pStatusBadge}`}>
+                                                    {(p.status || '').replace('_', ' ').toUpperCase()}
+                                                </span>
+                                                <span className="chips">
+                                                    <span className="chip" style={{ background: 'var(--surface-2)' }}>
+                                                        {pIsHourly
+                                                            ? `Hourly @ ${p.currency_code} ${p.rate}/hr`
+                                                            : `Fixed Budget: ${p.currency_code} ${Number(p.budget || 0).toLocaleString()}`}
+                                                    </span>
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Status Banner */}
+                                        <div className="alert mb-6">
+                                            <span className="glyph">
+                                                <svg className="icon icon--sm" aria-hidden="true">
+                                                    <use href={pProgress === 100 ? '#i-check' : '#i-info'} />
+                                                </svg>
+                                            </span>
+                                            <div>
+                                                <strong>
+                                                    {pProgress === 100
+                                                        ? 'Project Deliverable Completed: 100% of tasks executed and ready for final sign-off'
+                                                        : `Project Status: ${pProgress}% Completed (${pDoneTasks} of ${pTasks.length} tasks closed)`}
+                                                </strong>
+                                                <p>
+                                                    {p.description ||
+                                                        `${pTasks.length - pDoneTasks} open tasks remaining. ${pReached} of ${pMilestones.length} milestones verified.`}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {/* KPI Cards Row */}
+                                        <div className="grid kpi-row mb-6">
+                                            <section className="card kpi-card span-3 xl-6">
+                                                <div className="row between">
+                                                    <span className="kpi-label">Task Progress</span>
+                                                    <span className="kpi-aside">{pDoneTasks} / {pTasks.length} tasks</span>
+                                                </div>
+                                                <span className="kpi-value">{pProgress}%</span>
+                                                <div className="kpi-visual">
+                                                    <span className="bar" style={{ '--v': `${pProgress}%`, '--c': 'var(--chart-ink)' }}><span /></span>
+                                                </div>
+                                            </section>
+
+                                            <section className="card kpi-card span-3 xl-6">
+                                                <div className="row between">
+                                                    <span className="kpi-label">{pIsHourly ? 'Total Invoiced' : 'Budget Billed'}</span>
+                                                    <span className="kpi-aside">
+                                                        {pIsHourly ? 'Hourly billing' : `of ${p.currency_code} ${Number(p.budget || 0).toLocaleString()}`}
+                                                    </span>
+                                                </div>
+                                                <span className="kpi-value">{p.currency_code} {pTotalBilled.toLocaleString()}</span>
+                                                <div className="kpi-visual">
+                                                    <span
+                                                        className="bar"
+                                                        style={{
+                                                            '--v': `${p.budget > 0 ? Math.min(100, Math.round((pTotalBilled / p.budget) * 100)) : 100}%`,
+                                                            '--c': 'var(--yellow)',
+                                                        }}
+                                                    ><span /></span>
+                                                </div>
+                                            </section>
+
+                                            <section className="card kpi-card span-3 xl-6">
+                                                <span className="kpi-label">Logged Hours</span>
+                                                <span className="kpi-value">{p.total_hours_logged || 0} h</span>
+                                                <span className="t-xs t-2">
+                                                    {pIsHourly
+                                                        ? `Accrued: ${p.currency_code} ${(Number(p.total_hours_logged || 0) * Number(p.rate || 0)).toLocaleString()}`
+                                                        : 'Fixed contract deliverable'}
+                                                </span>
+                                            </section>
+
+                                            <section className="card kpi-card span-3 xl-6">
+                                                <span className="kpi-label">Milestones</span>
+                                                <span className="kpi-value">{pReached} / {pMilestones.length}</span>
+                                                <span className="t-xs t-2">Verified deliverables</span>
+                                            </section>
+                                        </div>
+
+                                        {loadingProject ? (
+                                            <div className="card mb-6" style={{ padding: 'var(--s-8)', textAlign: 'center' }}>
+                                                <div className="spinner" style={{ margin: '0 auto var(--s-3)' }} />
+                                                <p className="t-sm t-3">Loading full project breakdown…</p>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                {/* Milestones & Tasks Grid */}
+                                                <div className="grid mb-6">
+                                                    <section className="card span-6 xl-12">
+                                                        <div className="card-head">
+                                                            <div>
+                                                                <h2 className="card-title">Milestones</h2>
+                                                                <p className="card-sub">Key deliverables and target dates</p>
+                                                            </div>
+                                                        </div>
+                                                        {pMilestones.length === 0 ? (
+                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No milestones defined yet.</p>
+                                                        ) : (
+                                                            <ul className="list">
+                                                                {pMilestones.map((m) => (
+                                                                    <li key={m.id} className="row between">
+                                                                        <div>
+                                                                            <strong className="d-block">{m.title}</strong>
+                                                                            {m.target_date && <span className="meta">Target: {m.target_date}</span>}
+                                                                        </div>
+                                                                        <span className={`status ${m.status === 'reached' ? 'is-good' : m.status === 'in_progress' ? 'is-wait' : 'is-open'}`}>
+                                                                            {(m.status || 'pending').replace('_', ' ')}
+                                                                        </span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </section>
+
+                                                    <section className="card span-6 xl-12">
+                                                        <div className="card-head">
+                                                            <div>
+                                                                <h2 className="card-title">Tasks</h2>
+                                                                <p className="card-sub">Implementation checklist & status</p>
+                                                            </div>
+                                                        </div>
+                                                        {pTasks.length === 0 ? (
+                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No tasks listed yet.</p>
+                                                        ) : (
+                                                            <ul className="list">
+                                                                {pTasks.map((t) => (
+                                                                    <li key={t.id} className="row between">
+                                                                        <div>
+                                                                            <strong className="d-block" style={{ textDecoration: t.completed ? 'line-through' : 'none' }}>
+                                                                                {t.title}
+                                                                            </strong>
+                                                                            <span className="meta">
+                                                                                {t.category || 'Task'}{t.due_date ? ` · Due ${t.due_date}` : ''}
+                                                                            </span>
+                                                                        </div>
+                                                                        <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
+                                                                            {t.completed ? 'Done' : 'Open'}
+                                                                        </span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </section>
+                                                </div>
+
+                                                {/* Documents & Files Grid */}
+                                                <div className="grid mb-6">
+                                                    <section className="card span-6 xl-12">
+                                                        <div className="card-head">
+                                                            <div>
+                                                                <h2 className="card-title">Project Documents & BRD</h2>
+                                                                <p className="card-sub">Specifications, requirements & proposals</p>
+                                                            </div>
+                                                        </div>
+                                                        {pDocs.length === 0 ? (
+                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No documents linked yet.</p>
+                                                        ) : (
+                                                            <ul className="list">
+                                                                {pDocs.map((doc) => (
+                                                                    <li key={doc.id} className="row between">
+                                                                        <div>
+                                                                            <strong className="d-block">{doc.title}</strong>
+                                                                            <span className="meta">
+                                                                                {doc.doc_type?.toUpperCase()} · v{doc.version || '1.0'} · {doc.status}
+                                                                            </span>
+                                                                        </div>
+                                                                        <a
+                                                                            href={`/api/documents/${doc.id}/pdf`}
+                                                                            download
+                                                                            className="btn btn--sm no-print"
+                                                                        >
+                                                                            Download PDF
+                                                                        </a>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </section>
+
+                                                    <section className="card span-6 xl-12">
+                                                        <div className="card-head">
+                                                            <div>
+                                                                <h2 className="card-title">Project Files & Attachments</h2>
+                                                                <p className="card-sub">Shared assets, designs & deliverables</p>
+                                                            </div>
+                                                        </div>
+                                                        {pFiles.length === 0 ? (
+                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No files shared yet.</p>
+                                                        ) : (
+                                                            <ul className="list">
+                                                                {pFiles.map((file) => (
+                                                                    <li key={file.id} className="row between">
+                                                                        <div>
+                                                                            <strong className="d-block">{file.name}</strong>
+                                                                            <span className="meta">{file.formatted_size || file.file_type}</span>
+                                                                        </div>
+                                                                        <div className="row gap-1 no-print">
+                                                                            <button
+                                                                                type="button"
+                                                                                className="icon-btn icon-btn--sm"
+                                                                                title="View File"
+                                                                                onClick={() => setViewerFile(file)}
+                                                                            >
+                                                                                <PiEyeBold style={{ width: '1rem', height: '1rem' }} />
+                                                                            </button>
+                                                                            {file.file_path && (
+                                                                                <a
+                                                                                    href={getFileDownloadUrl(file)}
+                                                                                    download
+                                                                                    className="icon-btn icon-btn--sm"
+                                                                                    title="Download File"
+                                                                                >
+                                                                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
+                                                                                </a>
+                                                                            )}
+                                                                        </div>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                    </section>
+                                                </div>
+
+                                                {/* Work Logs Table */}
+                                                <section className="card mb-6">
+                                                    <div className="card-head">
+                                                        <div>
+                                                            <h2 className="card-title">Work Logs</h2>
+                                                            <p className="card-sub">Transparent breakdown of tracked project hours</p>
+                                                        </div>
+                                                    </div>
+                                                    {pTimeLogs.length === 0 ? (
+                                                        <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No time logs recorded yet.</p>
+                                                    ) : (
+                                                        <div className="table-wrap">
+                                                            <table className="table">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th scope="col">Date</th>
+                                                                        <th scope="col">Task Description</th>
+                                                                        <th scope="col">Duration</th>
+                                                                        <th scope="col">Billing</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {pTimeLogs.map((log) => (
+                                                                        <tr key={log.id}>
+                                                                            <td className="mono t-xs">
+                                                                                {log.log_date
+                                                                                    ? new Date(log.log_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+                                                                                    : '—'}
+                                                                            </td>
+                                                                            <td><strong>{log.task_description}</strong></td>
+                                                                            <td className="mono">{formatDurationShort(log.duration_seconds)}</td>
+                                                                            <td>
+                                                                                {log.invoice_id ? (
+                                                                                    <span className="status is-good">
+                                                                                        Billed ({log.invoice?.invoice_number || `#${log.invoice_id}`})
+                                                                                    </span>
+                                                                                ) : log.is_billable ? (
+                                                                                    <span className="status is-open">Unbilled</span>
+                                                                                ) : (
+                                                                                    <span className="status">Non-billable</span>
+                                                                                )}
+                                                                            </td>
+                                                                        </tr>
+                                                                    ))}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    )}
+                                                </section>
+
+                                                {/* Project Invoices */}
+                                                <section className="card">
+                                                    <div className="card-head">
+                                                        <div>
+                                                            <h2 className="card-title">Project Invoices</h2>
+                                                            <p className="card-sub">Invoices issued under this project</p>
+                                                        </div>
+                                                    </div>
+                                                    {pInvoices.length === 0 ? (
+                                                        <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No invoices issued for this project yet.</p>
+                                                    ) : (
+                                                        <div className="table-wrap">
+                                                            <table className="table">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th scope="col">Invoice #</th>
+                                                                        <th scope="col">Issue / Due Date</th>
+                                                                        <th scope="col">Amount</th>
+                                                                        <th scope="col">Status</th>
+                                                                        <th scope="col" className="ta-r no-print">Actions</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {pInvoices.map((inv) => (
+                                                                        <tr key={inv.id}>
+                                                                            <td className="mono fw-6">{inv.invoice_number}</td>
+                                                                            <td className="mono t-xs">
+                                                                                {new Date(inv.issue_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                                                {' · Due '}
+                                                                                {new Date(inv.due_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                                            </td>
+                                                                            <td className="num fw-6">
+                                                                                {inv.currency_code} {Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                                            </td>
+                                                                            <td>
+                                                                                <span className={`status ${inv.status === 'paid' ? 'is-good' : inv.status === 'overdue' ? 'is-alert' : 'is-wait'}`}>
+                                                                                    {inv.status}
+                                                                                </span>
+                                                                            </td>
+                                                                            <td className="ta-r no-print">
+                                                                                <div className="row gap-2" style={{ justifyContent: 'flex-end' }}>
+                                                                                    {inv.share_token && (
+                                                                                        <a href={`/shared/invoice/${inv.share_token}`} target="_blank" rel="noreferrer" className="btn btn--sm">
+                                                                                            View
+                                                                                        </a>
+                                                                                    )}
+                                                                                    <a
+                                                                                        href={`/api/client-portal/invoices/${inv.id}/pdf?token=${encodeURIComponent(token || '')}`}
+                                                                                        download
+                                                                                        className="btn btn--sm btn--primary"
+                                                                                    >
+                                                                                        Download PDF
+                                                                                    </a>
+                                                                                </div>
+                                                                            </td>
+                                                                        </tr>
+                                                                    ))}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    )}
+                                                </section>
+                                            </>
+                                        )}
+                                    </div>
+                                )
+                            })()
+                        ) : (
+                            <>
+                                <div className="page-head">
+                                    <div>
+                                        <h1>Welcome, {client.name || client.company_name}</h1>
+                                        <p className="lede">
+                                            {client.company_name ? `${client.company_name} · ` : ''}
+                                            Track your active projects, work logs, and invoices.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Pica KPI Grid */}
+                                <div className="grid kpi-row mb-6">
+                                    <section className="card kpi-card span-3 xl-6">
+                                        <span className="kpi-label">Total Projects</span>
+                                        <span className="kpi-value">{stats.total_projects || 0}</span>
+                                        <span className="t-xs t-3">{stats.active_projects || 0} active</span>
+                                    </section>
+                                    <section className="card kpi-card span-3 xl-6">
+                                        <span className="kpi-label">Invoices</span>
+                                        <span className="kpi-value">{stats.total_invoices || 0}</span>
+                                        <span className="t-xs t-3">Issued to your account</span>
+                                    </section>
+                                    <section className="card kpi-card span-3 xl-6">
+                                        <span className="kpi-label">Total Paid</span>
+                                        <span className="kpi-value">
+                                            {currCode} {Number(stats.total_paid || 0).toLocaleString()}
+                                        </span>
+                                        <span className="t-xs t-3">Settled in full</span>
+                                    </section>
+                                    <section className="card card--accent kpi-card span-3 xl-6">
+                                        <span className="kpi-label">Outstanding</span>
+                                        <span className="kpi-value">
+                                            {currCode} {Number(stats.total_outstanding || 0).toLocaleString()}
+                                        </span>
+                                        <span className="t-xs t-3">Pending payment</span>
+                                    </section>
+                                </div>
+
+                                {activeTab === 'overview' && (
+                                    <div className="stack gap-6">
+                                        {renderProjectsCard()}
+                                        {renderInvoicesCard()}
+                                    </div>
+                                )}
+                                {activeTab === 'projects' && renderProjectsCard()}
+                                {activeTab === 'invoices' && renderInvoicesCard()}
+                            </>
                         )}
-                        {activeTab === 'projects' && renderProjectsCard()}
-                        {activeTab === 'invoices' && renderInvoicesCard()}
                     </main>
 
                     <footer className="foot">
@@ -464,106 +905,7 @@ const ClientPortalDashboard = () => {
                 </div>
             </div>
 
-            {/* Project Detail Modal */}
-            {selectedProject && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        backgroundColor: 'var(--scrim)',
-                        zIndex: 100,
-                        display: 'grid',
-                        placeItems: 'center',
-                        padding: 'var(--s-4)',
-                    }}
-                    onClick={() => setSelectedProject(null)}
-                >
-                    <div
-                        className="modal modal--wide"
-                        style={{ display: 'block', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="modal-head">
-                            <div>
-                                <h2>{selectedProject.name}</h2>
-                                <p>{selectedProject.description || 'Project progress, milestones, and work logs'}</p>
-                            </div>
-                            <button type="button" className="icon-btn icon-btn--sm" onClick={() => setSelectedProject(null)}>
-                                <svg className="icon" aria-hidden="true"><use href="#i-x" /></svg>
-                            </button>
-                        </div>
-                        <div className="modal-body stack gap-4">
-                            {loadingProject ? (
-                                <p className="t-sm t-3" style={{ textAlign: 'center', padding: 'var(--s-4)' }}>Loading project details…</p>
-                            ) : (
-                                <>
-                                    <div>
-                                        <strong className="t-sm d-block mb-2">Milestones</strong>
-                                        {(projectDetail?.milestones || []).length === 0 ? (
-                                            <p className="t-xs t-3">No milestones defined yet.</p>
-                                        ) : (
-                                            <ul className="list">
-                                                {projectDetail.milestones.map((m) => (
-                                                    <li key={m.id} className="row between">
-                                                        <span>{m.title}</span>
-                                                        <span className={`status ${m.status === 'reached' ? 'is-good' : 'is-wait'}`}>
-                                                            {m.status}
-                                                        </span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <strong className="t-sm d-block mb-2">Tasks</strong>
-                                        {(projectDetail?.tasks || []).length === 0 ? (
-                                            <p className="t-xs t-3">No tasks listed yet.</p>
-                                        ) : (
-                                            <ul className="list">
-                                                {projectDetail.tasks.map((t) => (
-                                                    <li key={t.id} className="row between">
-                                                        <span style={{ textDecoration: t.completed ? 'line-through' : 'none' }}>
-                                                            {t.title}
-                                                        </span>
-                                                        <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
-                                                            {t.completed ? 'Done' : 'In Progress'}
-                                                        </span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <strong className="t-sm d-block mb-2">Work Logs</strong>
-                                        {(projectDetail?.time_logs || []).length === 0 ? (
-                                            <p className="t-xs t-3">No time logs recorded yet.</p>
-                                        ) : (
-                                            <ul className="list">
-                                                {projectDetail.time_logs.map((l) => (
-                                                    <li key={l.id} className="row between">
-                                                        <div>
-                                                            <strong className="d-block">{l.task_description}</strong>
-                                                            <span className="meta">{l.log_date}</span>
-                                                        </div>
-                                                        <span className="mono">{formatDurationShort(l.duration_seconds)}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                        <div className="modal-foot">
-                            <button type="button" className="btn btn--primary" onClick={() => setSelectedProject(null)}>
-                                Close
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <NativeFileViewer file={viewerFile} onClose={() => setViewerFile(null)} />
         </>
     )
 }
