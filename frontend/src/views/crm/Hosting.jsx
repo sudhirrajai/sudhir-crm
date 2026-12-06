@@ -69,7 +69,9 @@ const Hosting = () => {
         location: 'Falkenstein, DE',
         monthly_cost: 12,
         currency_code: 'EUR',
-        status: 'online',
+        status: 'running',
+        purchase_date: new Date().toISOString().split('T')[0],
+        expiry_date: '',
         specs: '4 vCPU, 8GB RAM, 160GB NVMe',
         notes: '',
     })
@@ -212,7 +214,9 @@ const Hosting = () => {
             location: 'Falkenstein, DE',
             monthly_cost: 12,
             currency_code: 'EUR',
-            status: 'online',
+            status: 'running',
+            purchase_date: new Date().toISOString().split('T')[0],
+            expiry_date: '',
             specs: '4 vCPU, 8GB RAM, 160GB NVMe',
             notes: '',
         })
@@ -229,6 +233,8 @@ const Hosting = () => {
             monthly_cost: srv.monthly_cost || 0,
             currency_code: srv.currency_code || 'EUR',
             status: srv.status || 'running',
+            purchase_date: srv.purchase_date ? String(srv.purchase_date).split('T')[0] : '',
+            expiry_date: srv.expiry_date ? String(srv.expiry_date).split('T')[0] : '',
             specs: srv.specs || '',
             notes: srv.notes || '',
         })
@@ -247,6 +253,8 @@ const Hosting = () => {
                 monthly_cost: Number(serverForm.monthly_cost || 0),
                 currency_code: serverForm.currency_code,
                 status: serverForm.status || 'running',
+                purchase_date: serverForm.purchase_date || null,
+                expiry_date: serverForm.expiry_date || null,
                 specs: serverForm.specs || null,
                 notes: serverForm.notes || null,
             }
@@ -551,6 +559,7 @@ const Hosting = () => {
                                     <th>Server Node</th>
                                     <th>Provider / Location</th>
                                     <th>Specs</th>
+                                    <th>Purchase / Expiry</th>
                                     <th className="num">Server Cost / Mo</th>
                                     <th className="num">Hosted Subscriptions</th>
                                     <th className="ta-r">Actions</th>
@@ -573,6 +582,10 @@ const Hosting = () => {
                                             <span className="t-xs t-3 d-block mt-1">{srv.location}</span>
                                         </td>
                                         <td className="t-xs">{srv.specs || '-'}</td>
+                                        <td className="mono t-xs">
+                                            <div>Bought: {srv.purchase_date ? new Date(srv.purchase_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</div>
+                                            <div className="t-3">Exp: {srv.expiry_date ? new Date(srv.expiry_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</div>
+                                        </td>
                                         <td className="num fw-6" style={{ color: 'var(--pink)' }}>
                                             {srv.currency_code} {Number(srv.monthly_cost).toFixed(2)}
                                         </td>
@@ -835,6 +848,49 @@ const Hosting = () => {
                                             value: curr.code,
                                             label: `${curr.code} (${curr.symbol})`,
                                         }))}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">IP Address</label>
+                                    <input
+                                        className="control"
+                                        value={serverForm.ip_address}
+                                        onChange={(e) => setServerForm({ ...serverForm, ip_address: e.target.value })}
+                                        placeholder="e.g. 94.229.208.66"
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Status</label>
+                                    <PicaSelect
+                                        value={serverForm.status}
+                                        onChange={(e) => setServerForm({ ...serverForm, status: e.target.value })}
+                                        options={[
+                                            { value: 'running', label: 'Running' },
+                                            { value: 'maintenance', label: 'Maintenance' },
+                                            { value: 'offline', label: 'Offline' },
+                                        ]}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Purchase Date</label>
+                                    <input
+                                        type="date"
+                                        className="control"
+                                        value={serverForm.purchase_date}
+                                        onChange={(e) => setServerForm({ ...serverForm, purchase_date: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Expiry / Renewal Date</label>
+                                    <input
+                                        type="date"
+                                        className="control"
+                                        value={serverForm.expiry_date}
+                                        onChange={(e) => setServerForm({ ...serverForm, expiry_date: e.target.value })}
                                     />
                                 </div>
 

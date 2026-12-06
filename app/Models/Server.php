@@ -19,6 +19,8 @@ class Server extends Model
         'monthly_cost',
         'currency_code',
         'status',
+        'purchase_date',
+        'expiry_date',
         'notes',
     ];
 
@@ -26,6 +28,8 @@ class Server extends Model
     {
         return [
             'monthly_cost' => 'decimal:2',
+            'purchase_date' => 'date:Y-m-d',
+            'expiry_date' => 'date:Y-m-d',
         ];
     }
 

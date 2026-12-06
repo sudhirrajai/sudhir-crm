@@ -55,6 +55,8 @@ class ServerController extends Controller
                 'monthly_cost' => (float)$server->monthly_cost,
                 'currency_code' => $server->currency_code,
                 'status' => $server->status,
+                'purchase_date' => $server->purchase_date ? $server->purchase_date->format('Y-m-d') : null,
+                'expiry_date' => $server->expiry_date ? $server->expiry_date->format('Y-m-d') : null,
                 'notes' => $server->notes,
                 'active_accounts_count' => $server->subscriptions->where('status', 'active')->count(),
                 'total_subscriptions_count' => $server->subscriptions->count(),
@@ -82,9 +84,13 @@ class ServerController extends Controller
             'specs' => 'nullable|string|max:150',
             'monthly_cost' => 'required|numeric|min:0',
             'currency_code' => 'required|string|max:10',
-            'status' => 'required|in:running,maintenance,offline',
+            'status' => 'nullable|in:running,online,maintenance,offline',
+            'purchase_date' => 'nullable|date',
+            'expiry_date' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
+
+        $validated['status'] = ($validated['status'] ?? 'running') === 'online' ? 'running' : ($validated['status'] ?? 'running');
 
         $server = Server::create($validated);
 
@@ -104,9 +110,13 @@ class ServerController extends Controller
             'specs' => 'nullable|string|max:150',
             'monthly_cost' => 'required|numeric|min:0',
             'currency_code' => 'required|string|max:10',
-            'status' => 'required|in:running,maintenance,offline',
+            'status' => 'nullable|in:running,online,maintenance,offline',
+            'purchase_date' => 'nullable|date',
+            'expiry_date' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
+
+        $validated['status'] = ($validated['status'] ?? 'running') === 'online' ? 'running' : ($validated['status'] ?? 'running');
 
         $server->update($validated);
 
