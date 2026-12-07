@@ -641,6 +641,13 @@ const ClientPortalDashboard = () => {
                                                                             <span className="meta">
                                                                                 {t.category || 'Task'}{t.due_date ? ` · Due ${t.due_date}` : ''}
                                                                             </span>
+                                                                            {t.description && (
+                                                                                <div
+                                                                                    className="t-xs t-2 mt-1"
+                                                                                    style={{ lineHeight: 1.45 }}
+                                                                                    dangerouslySetInnerHTML={{ __html: t.description }}
+                                                                                />
+                                                                            )}
                                                                         </div>
                                                                         <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
                                                                             {t.completed ? 'Done' : 'Open'}

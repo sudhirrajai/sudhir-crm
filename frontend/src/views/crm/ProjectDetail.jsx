@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
+import RichTextEditor from './components/RichTextEditor'
 import {
     apiGetProject,
     apiUpdateProject,
@@ -40,6 +41,7 @@ const ProjectDetail = () => {
     const [taskSaving, setTaskSaving] = useState(false)
     const [newTask, setNewTask] = useState({
         title: '',
+        description: '',
         category: 'Development',
         priority: 'medium',
         assignee: 'Lead Engineer',
@@ -354,7 +356,7 @@ const ProjectDetail = () => {
 
     const handleOpenCreateTask = () => {
         setEditingTask(null)
-        setNewTask({ title: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
+        setNewTask({ title: '', description: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
         setTaskModalOpen(true)
     }
 
@@ -362,6 +364,7 @@ const ProjectDetail = () => {
         setEditingTask(task)
         setNewTask({
             title: task.title || '',
+            description: task.description || '',
             category: task.category || 'Development',
             priority: task.priority || 'medium',
             assignee: task.assignee || 'Lead Engineer',
@@ -382,6 +385,7 @@ const ProjectDetail = () => {
                     ? {
                           ...t,
                           title: newTask.title.trim(),
+                          description: newTask.description || '',
                           category: newTask.category.trim() || 'General',
                           priority: newTask.priority,
                           assignee: newTask.assignee.trim() || 'Lead',
@@ -393,6 +397,7 @@ const ProjectDetail = () => {
             const item = {
                 id: 't_' + Date.now(),
                 title: newTask.title.trim(),
+                description: newTask.description || '',
                 category: newTask.category.trim() || 'General',
                 priority: newTask.priority,
                 assignee: newTask.assignee.trim() || 'Lead',
@@ -419,7 +424,7 @@ const ProjectDetail = () => {
             }))
             setTaskModalOpen(false)
             setEditingTask(null)
-            setNewTask({ title: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
+            setNewTask({ title: '', description: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
         } catch (err) {
             alert(err?.response?.data?.message || err?.message || 'Failed to save task')
         } finally {
@@ -938,6 +943,13 @@ const ProjectDetail = () => {
                                             {task.category || 'General'} · Assigned to {task.assignee || 'Engineer'}
                                             {task.due_date ? ` · Due ${task.due_date}` : ''}
                                         </small>
+                                        {task.description && (
+                                            <div
+                                                className="t-xs t-2 mt-1"
+                                                style={{ textDecoration: 'none', lineHeight: 1.45 }}
+                                                dangerouslySetInnerHTML={{ __html: task.description }}
+                                            />
+                                        )}
                                     </span>
                                     <span className={`prio ${PRIORITY_CLASSES[task.priority] || ''}`}>
                                         {task.priority || 'Normal'}
@@ -1452,7 +1464,7 @@ const ProjectDetail = () => {
                 >
                     <div
                         className="modal"
-                        style={{ display: 'block', margin: 0, width: 'min(30rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
+                        style={{ display: 'block', margin: 0, width: 'min(38rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
                         onClick={(e) => e.stopPropagation()}
                     >
                         <form onSubmit={handleSaveTask}>
@@ -1479,6 +1491,14 @@ const ProjectDetail = () => {
                                         placeholder="e.g. Implement user permissions"
                                         value={newTask.title}
                                         onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
+                                    />
+                                </div>
+                                <div className="field">
+                                    <label className="label">Task Description (Optional)</label>
+                                    <RichTextEditor
+                                        value={newTask.description}
+                                        onChange={(html) => setNewTask((prev) => ({ ...prev, description: html }))}
+                                        placeholder="Add task details, notes, links, or acceptance criteria…"
                                     />
                                 </div>
                                 <div className="row gap-3">
