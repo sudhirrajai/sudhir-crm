@@ -25,6 +25,18 @@ const PRIORITY_CLASSES = {
     low: '',
 }
 
+const TASK_COLUMNS = [
+    { key: 'todo', title: 'To Do', markClass: 'c-soft' },
+    { key: 'in_progress', title: 'In Progress', markClass: 'c-blue' },
+    { key: 'review', title: 'In Review', markClass: 'c-pink' },
+    { key: 'done', title: 'Done', markClass: 'c-yellow' },
+]
+
+const getTaskStatus = (task) => {
+    if (task?.status && TASK_COLUMNS.some((c) => c.key === task.status)) return task.status
+    return task?.completed ? 'done' : 'todo'
+}
+
 const ProjectDetail = () => {
     const { id } = useParams()
     const navigate = useNavigate()
@@ -35,7 +47,9 @@ const ProjectDetail = () => {
     const [error, setError] = useState(null)
     const [viewerFile, setViewerFile] = useState(null)
 
-    // Modals
+    // Modals & Task View
+    const [taskViewMode, setTaskViewMode] = useState('kanban') // 'kanban' | 'list'
+    const [draggedTaskId, setDraggedTaskId] = useState(null)
     const [taskModalOpen, setTaskModalOpen] = useState(false)
     const [editingTask, setEditingTask] = useState(null)
     const [taskSaving, setTaskSaving] = useState(false)
@@ -44,6 +58,7 @@ const ProjectDetail = () => {
         description: '',
         category: 'Development',
         priority: 'medium',
+        status: 'todo',
         assignee: 'Lead Engineer',
         due_date: '',
     })
@@ -327,7 +342,8 @@ const ProjectDetail = () => {
         if (!project) return
         const updatedTasks = tasks.map((t) => {
             if (t.id === taskId) {
-                return { ...t, completed: !t.completed }
+                const nextCompleted = !t.completed
+                return { ...t, completed: nextCompleted, status: nextCompleted ? 'done' : 'todo' }
             }
             return t
         })
@@ -354,9 +370,46 @@ const ProjectDetail = () => {
         }
     }
 
-    const handleOpenCreateTask = () => {
+    // Move Task across Kanban columns
+    const handleMoveTaskStatus = async (taskId, targetStatus) => {
+        if (!project) return
+        const currentTask = tasks.find((t) => String(t.id) === String(taskId))
+        if (!currentTask || getTaskStatus(currentTask) === targetStatus) return
+
+        const nextCompleted = targetStatus === 'done'
+        const updatedTasks = tasks.map((t) =>
+            String(t.id) === String(taskId)
+                ? { ...t, status: targetStatus, completed: nextCompleted }
+                : t
+        )
+
+        const newCompleted = updatedTasks.filter((t) => t.completed).length
+        const newProgress = updatedTasks.length > 0 ? Math.round((newCompleted / updatedTasks.length) * 100) : 0
+        const newStatus = newProgress === 100 ? 'completed' : project.status === 'not_started' ? 'in_progress' : project.status
+
+        setProject((prev) => ({
+            ...prev,
+            tasks: updatedTasks,
+            progress: newProgress,
+            status: newStatus,
+        }))
+
+        try {
+            await apiUpdateProject(project.id, {
+                tasks: updatedTasks,
+                progress: newProgress,
+                status: newStatus,
+            })
+        } catch (err) {
+            console.error('Failed to move task', err)
+            alert('Failed to move task: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+        }
+    }
+
+    const handleOpenCreateTask = (defaultStatus = 'todo') => {
+        const statusKey = typeof defaultStatus === 'string' ? defaultStatus : 'todo'
         setEditingTask(null)
-        setNewTask({ title: '', description: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
+        setNewTask({ title: '', description: '', category: 'Development', priority: 'medium', status: statusKey, assignee: 'Lead Engineer', due_date: '' })
         setTaskModalOpen(true)
     }
 
@@ -367,6 +420,7 @@ const ProjectDetail = () => {
             description: task.description || '',
             category: task.category || 'Development',
             priority: task.priority || 'medium',
+            status: getTaskStatus(task),
             assignee: task.assignee || 'Lead Engineer',
             due_date: task.due_date || '',
         })
@@ -378,6 +432,9 @@ const ProjectDetail = () => {
         e.preventDefault()
         if (!newTask.title.trim() || !project) return
 
+        const taskStatus = newTask.status || 'todo'
+        const isDone = taskStatus === 'done'
+
         let updatedTasks
         if (editingTask) {
             updatedTasks = tasks.map((t) =>
@@ -388,6 +445,8 @@ const ProjectDetail = () => {
                           description: newTask.description || '',
                           category: newTask.category.trim() || 'General',
                           priority: newTask.priority,
+                          status: taskStatus,
+                          completed: isDone,
                           assignee: newTask.assignee.trim() || 'Lead',
                           due_date: newTask.due_date || null,
                       }
@@ -400,9 +459,10 @@ const ProjectDetail = () => {
                 description: newTask.description || '',
                 category: newTask.category.trim() || 'General',
                 priority: newTask.priority,
+                status: taskStatus,
                 assignee: newTask.assignee.trim() || 'Lead',
                 due_date: newTask.due_date || null,
-                completed: false,
+                completed: isDone,
             }
             updatedTasks = [...tasks, item]
         }
@@ -424,7 +484,7 @@ const ProjectDetail = () => {
             }))
             setTaskModalOpen(false)
             setEditingTask(null)
-            setNewTask({ title: '', description: '', category: 'Development', priority: 'medium', assignee: 'Lead Engineer', due_date: '' })
+            setNewTask({ title: '', description: '', category: 'Development', priority: 'medium', status: 'todo', assignee: 'Lead Engineer', due_date: '' })
         } catch (err) {
             alert(err?.response?.data?.message || err?.message || 'Failed to save task')
         } finally {
@@ -894,34 +954,167 @@ const ProjectDetail = () => {
                 </section>
             </div>
 
-            {/* Milestones Track & Task Checklist */}
+            {/* Milestones Track & Task Board */}
             <div className="grid mb-6">
-                {/* Tasks List */}
-                <section className="card span-8 xl-12" aria-labelledby="tasksTitle">
+                {/* Tasks Kanban / List */}
+                <section className={`card ${taskViewMode === 'kanban' ? 'span-12' : 'span-8 xl-12'}`} aria-labelledby="tasksTitle">
                     <div className="card-head">
                         <div>
-                            <h2 className="card-title" id="tasksTitle">Project Task Checklist</h2>
+                            <h2 className="card-title" id="tasksTitle">Project Tasks</h2>
                             <p className="card-sub">
-                                {completedTasksCount} completed · {totalTasksCount - completedTasksCount} remaining · Click checkbox to complete
+                                {completedTasksCount} completed · {totalTasksCount - completedTasksCount} remaining ·{' '}
+                                {taskViewMode === 'kanban' ? 'Drag cards across columns to update status' : 'Click checkbox to complete'}
                             </p>
                         </div>
-                        <button
-                            type="button"
-                            className="btn btn--sm btn--primary no-print"
-                            onClick={handleOpenCreateTask}
-                        >
-                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
-                            Add Task
-                        </button>
+                        <div className="row gap-2 no-print" style={{ flexWrap: 'wrap' }}>
+                            <div className="chips" role="group" aria-label="Task view mode">
+                                <button
+                                    type="button"
+                                    className="chip"
+                                    aria-pressed={taskViewMode === 'kanban'}
+                                    onClick={() => setTaskViewMode('kanban')}
+                                >
+                                    Kanban
+                                </button>
+                                <button
+                                    type="button"
+                                    className="chip"
+                                    aria-pressed={taskViewMode === 'list'}
+                                    onClick={() => setTaskViewMode('list')}
+                                >
+                                    List
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                className="btn btn--sm btn--primary"
+                                onClick={() => handleOpenCreateTask('todo')}
+                            >
+                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
+                                Add Task
+                            </button>
+                        </div>
                     </div>
 
-                    {tasks.length === 0 ? (
+                    {taskViewMode === 'kanban' ? (
+                        <div className="board">
+                            {TASK_COLUMNS.map((col) => {
+                                const colTasks = tasks.filter((t) => getTaskStatus(t) === col.key)
+                                return (
+                                    <section
+                                        key={col.key}
+                                        className="lane"
+                                        data-lane={col.key}
+                                        onDragOver={(e) => {
+                                            e.preventDefault()
+                                            e.currentTarget.classList.add('is-over')
+                                        }}
+                                        onDragLeave={(e) => {
+                                            e.currentTarget.classList.remove('is-over')
+                                        }}
+                                        onDrop={(e) => {
+                                            e.preventDefault()
+                                            e.currentTarget.classList.remove('is-over')
+                                            const tid = e.dataTransfer.getData('text/plain') || draggedTaskId
+                                            if (tid) handleMoveTaskStatus(tid, col.key)
+                                            setDraggedTaskId(null)
+                                        }}
+                                    >
+                                        <h3 className="lane-head">
+                                            <span className={`mark ${col.markClass}`} />
+                                            {col.title}
+                                            <span className="nav-count">{colTasks.length}</span>
+                                            <button
+                                                type="button"
+                                                className="icon-btn icon-btn--sm no-print"
+                                                style={{ marginLeft: 'auto' }}
+                                                title={`Add task to ${col.title}`}
+                                                onClick={() => handleOpenCreateTask(col.key)}
+                                            >
+                                                <svg className="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+                                            </button>
+                                        </h3>
+
+                                        {colTasks.length === 0 ? (
+                                            <div
+                                                style={{
+                                                    border: '2px dashed var(--surface-3)',
+                                                    borderRadius: 'var(--r-md)',
+                                                    padding: 'var(--s-5) var(--s-2)',
+                                                    textAlign: 'center',
+                                                    color: 'var(--text-3)',
+                                                    fontSize: 'var(--t-xs)',
+                                                }}
+                                            >
+                                                Drop tasks here
+                                            </div>
+                                        ) : (
+                                            colTasks.map((task) => (
+                                                <article
+                                                    key={task.id}
+                                                    className="ticket"
+                                                    draggable
+                                                    onDragStart={(e) => {
+                                                        setDraggedTaskId(task.id)
+                                                        e.dataTransfer.setData('text/plain', String(task.id))
+                                                    }}
+                                                    onDragEnd={() => setDraggedTaskId(null)}
+                                                >
+                                                    <div className="tag-list">
+                                                        <span className={`prio ${PRIORITY_CLASSES[task.priority] || ''}`}>
+                                                            {task.priority || 'medium'}
+                                                        </span>
+                                                        {task.category && <span className="badge">{task.category}</span>}
+                                                        {task.due_date && <span className="badge">{task.due_date}</span>}
+                                                    </div>
+
+                                                    <strong style={{ textDecoration: col.key === 'done' ? 'line-through' : 'none' }}>
+                                                        {task.title}
+                                                    </strong>
+
+                                                    {task.description && (
+                                                        <div
+                                                            className="t-xs t-2"
+                                                            style={{ lineHeight: 1.45, maxHeight: '4.5rem', overflow: 'hidden' }}
+                                                            dangerouslySetInnerHTML={{ __html: task.description }}
+                                                        />
+                                                    )}
+
+                                                    <div className="row between mt-1">
+                                                        <span className="t-xs t-3">{task.assignee || 'Unassigned'}</span>
+                                                        <div className="row gap-1 no-print">
+                                                            <button
+                                                                type="button"
+                                                                className="icon-btn icon-btn--sm"
+                                                                title="Edit task"
+                                                                onClick={() => handleOpenEditTask(task)}
+                                                            >
+                                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit" /></svg>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="icon-btn icon-btn--sm"
+                                                                title="Remove task"
+                                                                onClick={() => handleDeleteTask(task.id)}
+                                                            >
+                                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </article>
+                                            ))
+                                        )}
+                                    </section>
+                                )
+                            })}
+                        </div>
+                    ) : tasks.length === 0 ? (
                         <div style={{ padding: 'var(--s-6)', textAlign: 'center' }}>
                             <p className="t-sm t-3">No tasks added yet.</p>
                             <button
                                 type="button"
                                 className="btn btn--sm mt-2 no-print"
-                                onClick={handleOpenCreateTask}
+                                onClick={() => handleOpenCreateTask('todo')}
                             >
                                 + Add First Task
                             </button>
@@ -979,7 +1172,7 @@ const ProjectDetail = () => {
                 </section>
 
                 {/* Milestones Track */}
-                <section className="card span-4 xl-12" aria-labelledby="mileTitle">
+                <section className={`card ${taskViewMode === 'kanban' ? 'span-12' : 'span-4 xl-12'}`} aria-labelledby="mileTitle">
                     <div className="card-head">
                         <div>
                             <h2 className="card-title" id="mileTitle">Milestones</h2>
@@ -1523,6 +1716,14 @@ const ProjectDetail = () => {
                                     </div>
                                 </div>
                                 <div className="row gap-3">
+                                    <div className="field grow">
+                                        <label className="label">Status</label>
+                                        <PicaSelect
+                                            value={newTask.status || 'todo'}
+                                            onChange={(e) => setNewTask({ ...newTask, status: e.target.value })}
+                                            options={TASK_COLUMNS.map((c) => ({ value: c.key, label: c.title }))}
+                                        />
+                                    </div>
                                     <div className="field grow">
                                         <label className="label">Priority</label>
                                         <PicaSelect
