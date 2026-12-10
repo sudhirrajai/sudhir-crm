@@ -407,11 +407,11 @@ const InvoiceDetail = () => {
                             <table className="table">
                                 <thead>
                                     <tr>
-                                        <th scope="col">Date</th>
-                                        <th scope="col">Installment</th>
-                                        <th scope="col">Method</th>
-                                        <th scope="col" className="num">Amount</th>
-                                        <th scope="col" className="ta-r no-print">Remove</th>
+                                        <th scope="col" style={{ textAlign: 'left' }}>Date</th>
+                                        <th scope="col" style={{ textAlign: 'left' }}>Installment</th>
+                                        <th scope="col" style={{ textAlign: 'left' }}>Method</th>
+                                        <th scope="col" className="num" style={{ textAlign: 'right' }}>Amount</th>
+                                        <th scope="col" className="ta-r no-print" style={{ textAlign: 'right' }}>Remove</th>
                                     </tr>
                                 </thead>
                                 <tbody>

@@ -419,10 +419,11 @@ const ClientPortalDashboard = () => {
                             </ol>
                         </nav>
 
-                        <div className="topbar-tools ml-auto">
+                        <div className="topbar-tools ml-auto" style={{ gap: 'var(--s-2)', flexShrink: 0 }}>
                             <button
                                 type="button"
                                 className="icon-btn theme-switch"
+                                style={{ display: 'inline-grid' }}
                                 onClick={toggleTheme}
                                 aria-pressed={isDark}
                                 title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -440,7 +441,7 @@ const ClientPortalDashboard = () => {
                                 </div>
                             </div>
 
-                            <button type="button" className="btn btn--sm" onClick={handleLogout}>
+                            <button type="button" className="btn btn--sm hide-sm" onClick={handleLogout}>
                                 Sign Out
                             </button>
                         </div>

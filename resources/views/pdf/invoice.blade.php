@@ -268,10 +268,10 @@
       <table class="items">
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Installment</th>
-            <th>Method</th>
-            <th class="num">Amount</th>
+            <th style="text-align: left;">Date</th>
+            <th style="text-align: left;">Installment</th>
+            <th style="text-align: left;">Method</th>
+            <th class="num" style="text-align: right;">Amount</th>
           </tr>
         </thead>
         <tbody>
