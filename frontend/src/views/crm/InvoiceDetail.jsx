@@ -423,7 +423,7 @@ const InvoiceDetail = () => {
                                                 {p.percentage && <span className="badge ml-2">{Number(p.percentage)}%</span>}
                                             </td>
                                             <td className="t-xs t-3">{p.payment_method || '—'}</td>
-                                            <td className="num fw-6">{currencySymbol}{Number(p.amount).toFixed(2)} {invoice.currency_code}</td>
+                                            <td className="num fw-6" style={{ textAlign: 'right' }}>{currencySymbol}{Number(p.amount).toFixed(2)} {invoice.currency_code}</td>
                                             <td className="ta-r no-print">
                                                 <button
                                                     type="button"

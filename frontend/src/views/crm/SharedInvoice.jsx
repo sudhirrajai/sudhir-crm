@@ -249,7 +249,7 @@ const SharedInvoice = () => {
                                                         {p.percentage && <span className="badge ml-2">{Number(p.percentage)}%</span>}
                                                     </td>
                                                     <td className="t-xs t-3">{p.payment_method || '—'}</td>
-                                                    <td className="num fw-6">
+                                                    <td className="num fw-6" style={{ textAlign: 'right' }}>
                                                         {invoice.currency_symbol || '$'}{Number(p.amount).toFixed(2)} {invoice.currency_code}
                                                     </td>
                                                 </tr>
