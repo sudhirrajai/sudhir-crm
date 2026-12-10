@@ -475,7 +475,7 @@ const ClientPortalDashboard = () => {
                                 return (
                                     <div className="project-detail-view">
                                         {/* Top Navigation & Actions */}
-                                        <div className="row between mb-4 no-print" style={{ flexWrap: 'wrap', gap: 'var(--s-3)' }}>
+                                        <div className="row between mb-4 no-print" style={{ flexWrap: 'wrap', gap: 'var(--s-2)' }}>
                                             <button
                                                 type="button"
                                                 className="link row gap-1"
@@ -488,70 +488,63 @@ const ClientPortalDashboard = () => {
                                                 <svg className="icon icon--sm" aria-hidden="true"><use href="#i-chevron-left" /></svg>
                                                 <span>Back to all projects</span>
                                             </button>
-                                            <button type="button" className="btn" onClick={() => window.print()}>
-                                                <svg className="icon" aria-hidden="true"><use href="#i-download" /></svg>
-                                                Print / PDF Report
+                                            <button type="button" className="btn btn--sm" onClick={() => window.print()}>
+                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
+                                                Print / PDF
                                             </button>
                                         </div>
 
                                         {/* Pica Page Head */}
-                                        <div className="page-head">
+                                        <div className="page-head" style={{ marginBottom: 'var(--s-5)' }}>
                                             <div>
-                                                <h1 className="row gap-3">
-                                                    <span className="project-logo is-yellow">{pInitials}</span>
+                                                <h1 className="row gap-3" style={{ alignItems: 'center', fontSize: 'clamp(1.25rem, 4.2vw, 1.75rem)', lineHeight: 1.25 }}>
+                                                    <span className="project-logo is-yellow" style={{ flexShrink: 0 }}>{pInitials}</span>
                                                     <span>{p.name}</span>
                                                 </h1>
-                                                <p className="lede">
-                                                    Client: <strong>{client.company_name || client.name}</strong> ·{' '}
-                                                    {p.start_date
-                                                        ? `Started ${new Date(p.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
-                                                        : 'Date not set'}{' '}
-                                                    ·{' '}
-                                                    {p.deadline
-                                                        ? `Due ${new Date(p.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
-                                                        : 'No deadline'}
+                                                <p className="lede" style={{ marginTop: 'var(--s-2)' }}>
+                                                    Client: <strong>{client.company_name || client.name}</strong>
+                                                    <span className="d-block t-xs t-3 mt-1">
+                                                        {p.start_date
+                                                            ? `Started ${new Date(p.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                                                            : 'Date not set'}
+                                                        {' · '}
+                                                        {p.deadline
+                                                            ? `Due ${new Date(p.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                                                            : 'No deadline'}
+                                                    </span>
                                                 </p>
                                             </div>
-                                            <div className="page-actions">
+                                            <div className="page-actions" style={{ flexWrap: 'wrap', gap: 'var(--s-2)' }}>
                                                 <span className={`status ${pStatusBadge}`}>
                                                     {(p.status || '').replace('_', ' ').toUpperCase()}
                                                 </span>
-                                                <span className="chips">
-                                                    <span className="chip" style={{ background: 'var(--surface-2)' }}>
-                                                        {pIsHourly
-                                                            ? `Hourly @ ${p.currency_code} ${p.rate}/hr`
-                                                            : `Fixed Budget: ${p.currency_code} ${Number(p.budget || 0).toLocaleString()}`}
-                                                    </span>
+                                                <span className="chip" style={{ background: 'var(--surface-2)' }}>
+                                                    {pIsHourly
+                                                        ? `Hourly @ ${p.currency_code} ${p.rate}/hr`
+                                                        : `Fixed: ${p.currency_code} ${Number(p.budget || 0).toLocaleString()}`}
                                                 </span>
                                             </div>
                                         </div>
 
-                                        {/* Status Banner */}
-                                        <div className="alert mb-6">
-                                            <span className="glyph">
-                                                <svg className="icon icon--sm" aria-hidden="true">
-                                                    <use href={pProgress === 100 ? '#i-check' : '#i-info'} />
-                                                </svg>
-                                            </span>
-                                            <div>
-                                                <strong>
-                                                    {pProgress === 100
-                                                        ? 'Project Deliverable Completed: 100% of tasks executed and ready for final sign-off'
-                                                        : `Project Status: ${pProgress}% Completed (${pDoneTasks} of ${pTasks.length} tasks closed)`}
-                                                </strong>
-                                                <p>
-                                                    {p.description ||
-                                                        `${pTasks.length - pDoneTasks} open tasks remaining. ${pReached} of ${pMilestones.length} milestones verified.`}
-                                                </p>
+                                        {/* Optional Project Scope Description */}
+                                        {p.description && (
+                                            <div className="alert mb-5">
+                                                <span className="glyph">
+                                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-info" /></svg>
+                                                </span>
+                                                <div>
+                                                    <strong>Scope Overview</strong>
+                                                    <p>{p.description}</p>
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
 
                                         {/* KPI Cards Row */}
                                         <div className="grid kpi-row mb-6">
-                                            <section className="card kpi-card span-3 xl-6">
+                                            <section className="card kpi-card span-3 xl-6 sm-6">
                                                 <div className="row between">
-                                                    <span className="kpi-label">Task Progress</span>
-                                                    <span className="kpi-aside">{pDoneTasks} / {pTasks.length} tasks</span>
+                                                    <span className="kpi-label">Progress</span>
+                                                    <span className="kpi-aside">{pDoneTasks}/{pTasks.length}</span>
                                                 </div>
                                                 <span className="kpi-value">{pProgress}%</span>
                                                 <div className="kpi-visual">
@@ -559,11 +552,11 @@ const ClientPortalDashboard = () => {
                                                 </div>
                                             </section>
 
-                                            <section className="card kpi-card span-3 xl-6">
+                                            <section className="card kpi-card span-3 xl-6 sm-6">
                                                 <div className="row between">
-                                                    <span className="kpi-label">{pIsHourly ? 'Total Invoiced' : 'Budget Billed'}</span>
+                                                    <span className="kpi-label">{pIsHourly ? 'Invoiced' : 'Billed'}</span>
                                                     <span className="kpi-aside">
-                                                        {pIsHourly ? 'Hourly billing' : `of ${p.currency_code} ${Number(p.budget || 0).toLocaleString()}`}
+                                                        {pIsHourly ? 'Hourly' : `of ${Number(p.budget || 0).toLocaleString()}`}
                                                     </span>
                                                 </div>
                                                 <span className="kpi-value">{p.currency_code} {pTotalBilled.toLocaleString()}</span>
@@ -578,20 +571,20 @@ const ClientPortalDashboard = () => {
                                                 </div>
                                             </section>
 
-                                            <section className="card kpi-card span-3 xl-6">
+                                            <section className="card kpi-card span-3 xl-6 sm-6">
                                                 <span className="kpi-label">Logged Hours</span>
                                                 <span className="kpi-value">{p.total_hours_logged || 0} h</span>
                                                 <span className="t-xs t-2">
                                                     {pIsHourly
                                                         ? `Accrued: ${p.currency_code} ${(Number(p.total_hours_logged || 0) * Number(p.rate || 0)).toLocaleString()}`
-                                                        : 'Fixed contract deliverable'}
+                                                        : 'Fixed contract'}
                                                 </span>
                                             </section>
 
-                                            <section className="card kpi-card span-3 xl-6">
+                                            <section className="card kpi-card span-3 xl-6 sm-6">
                                                 <span className="kpi-label">Milestones</span>
                                                 <span className="kpi-value">{pReached} / {pMilestones.length}</span>
-                                                <span className="t-xs t-2">Verified deliverables</span>
+                                                <span className="t-xs t-2">Verified</span>
                                             </section>
                                         </div>
 
@@ -602,161 +595,155 @@ const ClientPortalDashboard = () => {
                                             </div>
                                         ) : (
                                             <>
-                                                {/* Milestones & Tasks Grid */}
-                                                <div className="grid mb-6">
-                                                    <section className="card span-6 xl-12">
-                                                        <div className="card-head">
-                                                            <div>
-                                                                <h2 className="card-title">Milestones</h2>
-                                                                <p className="card-sub">Key deliverables and target dates</p>
-                                                            </div>
-                                                        </div>
-                                                        {pMilestones.length === 0 ? (
-                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No milestones defined yet.</p>
-                                                        ) : (
-                                                            <ul className="list">
-                                                                {pMilestones.map((m) => (
-                                                                    <li key={m.id} className="row between">
-                                                                        <div>
-                                                                            <strong className="d-block">{m.title}</strong>
-                                                                            {m.target_date && <span className="meta">Target: {m.target_date}</span>}
-                                                                        </div>
-                                                                        <span className={`status ${m.status === 'reached' ? 'is-good' : m.status === 'in_progress' ? 'is-wait' : 'is-open'}`}>
-                                                                            {(m.status || 'pending').replace('_', ' ')}
-                                                                        </span>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        )}
-                                                    </section>
-
-                                                    <section className="card span-6 xl-12">
-                                                        <div className="card-head">
-                                                            <div>
-                                                                <h2 className="card-title">Tasks</h2>
-                                                                <p className="card-sub">Implementation checklist & status</p>
-                                                            </div>
-                                                        </div>
-                                                        {pTasks.length === 0 ? (
-                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No tasks listed yet.</p>
-                                                        ) : (
-                                                            <ul className="list">
-                                                                {pTasks.map((t) => (
-                                                                    <li key={t.id} className="row between">
-                                                                        <div>
-                                                                            <strong className="d-block" style={{ textDecoration: t.completed ? 'line-through' : 'none' }}>
-                                                                                {t.title}
-                                                                            </strong>
-                                                                            <span className="meta">
-                                                                                {t.category || 'Task'}{t.due_date ? ` · Due ${t.due_date}` : ''}
+                                                {/* Milestones & Tasks Grid (only render non-empty cards) */}
+                                                {(pMilestones.length > 0 || pTasks.length > 0) && (
+                                                    <div className="grid mb-6">
+                                                        {pMilestones.length > 0 && (
+                                                            <section className={`card ${pTasks.length > 0 ? 'span-6 xl-12' : 'span-12'}`}>
+                                                                <div className="card-head">
+                                                                    <div>
+                                                                        <h2 className="card-title">Milestones</h2>
+                                                                        <p className="card-sub">Key deliverables and target dates</p>
+                                                                    </div>
+                                                                </div>
+                                                                <ul className="list">
+                                                                    {pMilestones.map((m) => (
+                                                                        <li key={m.id} className="row between">
+                                                                            <div>
+                                                                                <strong className="d-block">{m.title}</strong>
+                                                                                {m.target_date && <span className="meta">Target: {m.target_date}</span>}
+                                                                            </div>
+                                                                            <span className={`status ${m.status === 'reached' ? 'is-good' : m.status === 'in_progress' ? 'is-wait' : 'is-open'}`}>
+                                                                                {(m.status || 'pending').replace('_', ' ')}
                                                                             </span>
-                                                                            {t.description && (
-                                                                                <div
-                                                                                    className="t-xs t-2 mt-1"
-                                                                                    style={{ lineHeight: 1.45 }}
-                                                                                    dangerouslySetInnerHTML={{ __html: t.description }}
-                                                                                />
-                                                                            )}
-                                                                        </div>
-                                                                        <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
-                                                                            {t.completed ? 'Done' : 'Open'}
-                                                                        </span>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            </section>
                                                         )}
-                                                    </section>
-                                                </div>
 
-                                                {/* Documents & Files Grid */}
-                                                <div className="grid mb-6">
-                                                    <section className="card span-6 xl-12">
-                                                        <div className="card-head">
-                                                            <div>
-                                                                <h2 className="card-title">Project Documents & BRD</h2>
-                                                                <p className="card-sub">Specifications, requirements & proposals</p>
-                                                            </div>
-                                                        </div>
-                                                        {pDocs.length === 0 ? (
-                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No documents linked yet.</p>
-                                                        ) : (
-                                                            <ul className="list">
-                                                                {pDocs.map((doc) => (
-                                                                    <li key={doc.id} className="row between">
-                                                                        <div>
-                                                                            <strong className="d-block">{doc.title}</strong>
-                                                                            <span className="meta">
-                                                                                {doc.doc_type?.toUpperCase()} · v{doc.version || '1.0'} · {doc.status}
+                                                        {pTasks.length > 0 && (
+                                                            <section className={`card ${pMilestones.length > 0 ? 'span-6 xl-12' : 'span-12'}`}>
+                                                                <div className="card-head">
+                                                                    <div>
+                                                                        <h2 className="card-title">Tasks</h2>
+                                                                        <p className="card-sub">Implementation checklist &amp; status</p>
+                                                                    </div>
+                                                                </div>
+                                                                <ul className="list">
+                                                                    {pTasks.map((t) => (
+                                                                        <li key={t.id} className="row between">
+                                                                            <div>
+                                                                                <strong className="d-block" style={{ textDecoration: t.completed ? 'line-through' : 'none' }}>
+                                                                                    {t.title}
+                                                                                </strong>
+                                                                                <span className="meta">
+                                                                                    {t.category || 'Task'}{t.due_date ? ` · Due ${t.due_date}` : ''}
+                                                                                </span>
+                                                                                {t.description && (
+                                                                                    <div
+                                                                                        className="t-xs t-2 mt-1"
+                                                                                        style={{ lineHeight: 1.45 }}
+                                                                                        dangerouslySetInnerHTML={{ __html: t.description }}
+                                                                                    />
+                                                                                )}
+                                                                            </div>
+                                                                            <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
+                                                                                {t.completed ? 'Done' : 'Open'}
                                                                             </span>
-                                                                        </div>
-                                                                        <a
-                                                                            href={`/api/documents/${doc.id}/pdf`}
-                                                                            download
-                                                                            className="btn btn--sm no-print"
-                                                                        >
-                                                                            Download PDF
-                                                                        </a>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            </section>
                                                         )}
-                                                    </section>
-
-                                                    <section className="card span-6 xl-12">
-                                                        <div className="card-head">
-                                                            <div>
-                                                                <h2 className="card-title">Project Files & Attachments</h2>
-                                                                <p className="card-sub">Shared assets, designs & deliverables</p>
-                                                            </div>
-                                                        </div>
-                                                        {pFiles.length === 0 ? (
-                                                            <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No files shared yet.</p>
-                                                        ) : (
-                                                            <ul className="list">
-                                                                {pFiles.map((file) => (
-                                                                    <li key={file.id} className="row between">
-                                                                        <div>
-                                                                            <strong className="d-block">{file.name}</strong>
-                                                                            <span className="meta">{file.formatted_size || file.file_type}</span>
-                                                                        </div>
-                                                                        <div className="row gap-1 no-print">
-                                                                            <button
-                                                                                type="button"
-                                                                                className="icon-btn icon-btn--sm"
-                                                                                title="View File"
-                                                                                onClick={() => setViewerFile(file)}
-                                                                            >
-                                                                                <PiEyeBold style={{ width: '1rem', height: '1rem' }} />
-                                                                            </button>
-                                                                            {file.file_path && (
-                                                                                <a
-                                                                                    href={getFileDownloadUrl(file)}
-                                                                                    download
-                                                                                    className="icon-btn icon-btn--sm"
-                                                                                    title="Download File"
-                                                                                >
-                                                                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
-                                                                                </a>
-                                                                            )}
-                                                                        </div>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        )}
-                                                    </section>
-                                                </div>
-
-                                                {/* Work Logs Table */}
-                                                <section className="card mb-6">
-                                                    <div className="card-head">
-                                                        <div>
-                                                            <h2 className="card-title">Work Logs</h2>
-                                                            <p className="card-sub">Transparent breakdown of tracked project hours</p>
-                                                        </div>
                                                     </div>
-                                                    {pTimeLogs.length === 0 ? (
-                                                        <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No time logs recorded yet.</p>
-                                                    ) : (
+                                                )}
+
+                                                {/* Documents & Files Grid (only render non-empty cards) */}
+                                                {(pDocs.length > 0 || pFiles.length > 0) && (
+                                                    <div className="grid mb-6">
+                                                        {pDocs.length > 0 && (
+                                                            <section className={`card ${pFiles.length > 0 ? 'span-6 xl-12' : 'span-12'}`}>
+                                                                <div className="card-head">
+                                                                    <div>
+                                                                        <h2 className="card-title">Project Documents &amp; BRD</h2>
+                                                                        <p className="card-sub">Specifications, requirements &amp; proposals</p>
+                                                                    </div>
+                                                                </div>
+                                                                <ul className="list">
+                                                                    {pDocs.map((doc) => (
+                                                                        <li key={doc.id} className="row between">
+                                                                            <div>
+                                                                                <strong className="d-block">{doc.title}</strong>
+                                                                                <span className="meta">
+                                                                                    {doc.doc_type?.toUpperCase()} · v{doc.version || '1.0'} · {doc.status}
+                                                                                </span>
+                                                                            </div>
+                                                                            <a
+                                                                                href={`/api/documents/${doc.id}/pdf`}
+                                                                                download
+                                                                                className="btn btn--sm no-print"
+                                                                            >
+                                                                                Download PDF
+                                                                            </a>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            </section>
+                                                        )}
+
+                                                        {pFiles.length > 0 && (
+                                                            <section className={`card ${pDocs.length > 0 ? 'span-6 xl-12' : 'span-12'}`}>
+                                                                <div className="card-head">
+                                                                    <div>
+                                                                        <h2 className="card-title">Project Files &amp; Attachments</h2>
+                                                                        <p className="card-sub">Shared assets, designs &amp; deliverables</p>
+                                                                    </div>
+                                                                </div>
+                                                                <ul className="list">
+                                                                    {pFiles.map((file) => (
+                                                                        <li key={file.id} className="row between">
+                                                                            <div>
+                                                                                <strong className="d-block">{file.name}</strong>
+                                                                                <span className="meta">{file.formatted_size || file.file_type}</span>
+                                                                            </div>
+                                                                            <div className="row gap-1 no-print">
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className="icon-btn icon-btn--sm"
+                                                                                    title="View File"
+                                                                                    onClick={() => setViewerFile(file)}
+                                                                                >
+                                                                                    <PiEyeBold style={{ width: '1rem', height: '1rem' }} />
+                                                                                </button>
+                                                                                {file.file_path && (
+                                                                                    <a
+                                                                                        href={getFileDownloadUrl(file)}
+                                                                                        download
+                                                                                        className="icon-btn icon-btn--sm"
+                                                                                        title="Download File"
+                                                                                    >
+                                                                                        <svg className="icon icon--sm" aria-hidden="true"><use href="#i-download" /></svg>
+                                                                                    </a>
+                                                                                )}
+                                                                            </div>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            </section>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {/* Work Logs Table (only render if logs exist) */}
+                                                {pTimeLogs.length > 0 && (
+                                                    <section className="card mb-6">
+                                                        <div className="card-head">
+                                                            <div>
+                                                                <h2 className="card-title">Work Logs</h2>
+                                                                <p className="card-sub">Transparent breakdown of tracked project hours</p>
+                                                            </div>
+                                                        </div>
                                                         <div className="table-scroll">
                                                             <table className="table">
                                                                 <thead>
@@ -793,8 +780,8 @@ const ClientPortalDashboard = () => {
                                                                 </tbody>
                                                             </table>
                                                         </div>
-                                                    )}
-                                                </section>
+                                                    </section>
+                                                )}
 
                                                 {/* Project Invoices */}
                                                 <section className="card">
