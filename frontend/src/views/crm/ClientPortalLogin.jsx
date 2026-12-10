@@ -21,7 +21,12 @@ const ClientPortalLogin = () => {
         fetch('/api/client-portal/branding')
             .then((r) => r.json())
             .then((d) => {
-                if (d?.studio) setStudio(d.studio)
+                if (d?.studio) {
+                    setStudio(d.studio)
+                    if (d.studio.business_name) {
+                        document.title = `${d.studio.business_name} · Client Portal`
+                    }
+                }
             })
             .catch(() => {})
     }, [navigate])
@@ -97,7 +102,7 @@ const ClientPortalLogin = () => {
                             </div>
                         )}
 
-                        <form className="stack" onSubmit={handleSubmit}>
+                        <form className="stack gap-4" onSubmit={handleSubmit}>
                             <div className="field">
                                 <label className="label" htmlFor="portalEmail">Email</label>
                                 <input
@@ -115,10 +120,8 @@ const ClientPortalLogin = () => {
 
                             <div className="field">
                                 <label className="label" htmlFor="portalPass">Password</label>
-                                <div className="field-wrap">
-                                    <span className="icon-lead" aria-hidden="true">
-                                        <svg className="icon icon--sm"><use href="#i-lock" /></svg>
-                                    </span>
+                                <div className="input-group">
+                                    <svg className="icon" aria-hidden="true"><use href="#i-lock" /></svg>
                                     <input
                                         className="control"
                                         id="portalPass"
@@ -130,11 +133,11 @@ const ClientPortalLogin = () => {
                                     />
                                     <button
                                         type="button"
-                                        className="icon-trail"
+                                        className="icon-btn icon-btn--sm"
                                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                                         onClick={() => setShowPassword(!showPassword)}
                                     >
-                                        <svg className="icon icon--sm" aria-hidden="true">
+                                        <svg className="icon" aria-hidden="true">
                                             <use href={showPassword ? '#i-eye-off' : '#i-eye'} />
                                         </svg>
                                     </button>

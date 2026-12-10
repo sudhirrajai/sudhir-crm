@@ -123,6 +123,19 @@ html.dark .page {
     color: var(--text);
 }
 
+.table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.auth {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 /* ==========================================================================
    WORD DOCUMENT & BRD PROSE STYLES (Light & Dark Theme)
    ========================================================================== */

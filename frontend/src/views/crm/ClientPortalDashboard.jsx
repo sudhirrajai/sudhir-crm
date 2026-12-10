@@ -57,6 +57,9 @@ const ClientPortalDashboard = () => {
             }
             const json = await res.json()
             setData(json)
+            if (json?.studio?.business_name) {
+                document.title = `${json.studio.business_name} · Client Portal`
+            }
         } catch (err) {
             console.error('Failed to load client dashboard', err)
         } finally {
@@ -140,7 +143,7 @@ const ClientPortalDashboard = () => {
                     <p className="t-sm t-3">No projects assigned to your account yet.</p>
                 </div>
             ) : (
-                <div className="table-wrap">
+                <div className="table-scroll">
                     <table className="table">
                         <thead>
                             <tr>
@@ -198,7 +201,7 @@ const ClientPortalDashboard = () => {
                     <p className="t-sm t-3">No invoices issued to your account yet.</p>
                 </div>
             ) : (
-                <div className="table-wrap">
+                <div className="table-scroll">
                     <table className="table">
                         <thead>
                             <tr>
@@ -471,7 +474,7 @@ const ClientPortalDashboard = () => {
                                 return (
                                     <div className="project-detail-view">
                                         {/* Top Navigation & Actions */}
-                                        <div className="row between mb-4 no-print">
+                                        <div className="row between mb-4 no-print" style={{ flexWrap: 'wrap', gap: 'var(--s-3)' }}>
                                             <button
                                                 type="button"
                                                 className="link row gap-1"
@@ -753,7 +756,7 @@ const ClientPortalDashboard = () => {
                                                     {pTimeLogs.length === 0 ? (
                                                         <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No time logs recorded yet.</p>
                                                     ) : (
-                                                        <div className="table-wrap">
+                                                        <div className="table-scroll">
                                                             <table className="table">
                                                                 <thead>
                                                                     <tr>
@@ -803,7 +806,7 @@ const ClientPortalDashboard = () => {
                                                     {pInvoices.length === 0 ? (
                                                         <p className="t-sm t-3" style={{ padding: 'var(--s-4) 0' }}>No invoices issued for this project yet.</p>
                                                     ) : (
-                                                        <div className="table-wrap">
+                                                        <div className="table-scroll">
                                                             <table className="table">
                                                                 <thead>
                                                                     <tr>
