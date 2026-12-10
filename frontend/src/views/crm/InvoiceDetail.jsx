@@ -301,7 +301,7 @@ const InvoiceDetail = () => {
                             <div>{invoice.client.name}</div>
                         )}
                         {invoice.client?.email && <div className="t-3">{invoice.client.email}</div>}
-                        {invoice.client?.address ? <div>{invoice.client.address}</div> : <div className="t-3">Global Client Account</div>}
+                        {invoice.client?.address && <div>{invoice.client.address}</div>}
                     </div>
                     <div>
                         <strong>Details</strong>

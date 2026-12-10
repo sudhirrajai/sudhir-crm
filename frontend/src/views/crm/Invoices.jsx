@@ -1389,10 +1389,8 @@ const Invoices = () => {
                                             <div>{previewInvoice.client.name}</div>
                                         )}
                                     {previewInvoice.client?.email && <div className="t-3">{previewInvoice.client.email}</div>}
-                                    {previewInvoice.client?.address ? (
+                                    {previewInvoice.client?.address && (
                                         <div>{previewInvoice.client.address}</div>
-                                    ) : (
-                                        <div className="t-3">Global Client Account</div>
                                     )}
                                 </div>
                                 <div>

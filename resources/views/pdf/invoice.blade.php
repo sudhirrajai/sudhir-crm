@@ -178,7 +178,9 @@
         @if($invoice->client?->email)
           <span class="muted">{{ $invoice->client->email }}</span><br>
         @endif
-        {{ $invoice->client?->address ?: 'Global Client Account' }}
+        @if(!empty($invoice->client?->address))
+          {{ $invoice->client->address }}
+        @endif
       </td>
       <td>
         <span class="party-label">Invoice Details</span>
