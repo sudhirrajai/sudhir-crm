@@ -53,6 +53,8 @@ Route::apiResource('deals', DealController::class);
 // Invoices
 Route::apiResource('invoices', InvoiceController::class);
 Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markAsPaid']);
+Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'recordPayment']);
+Route::delete('/invoices/{invoice}/payments/{payment}', [InvoiceController::class, 'deletePayment']);
 Route::post('/invoices/{invoice}/share', [InvoiceController::class, 'share']);
 Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'downloadPdf']);
 Route::get('/public/invoices/{token}', [InvoiceController::class, 'publicShow']);

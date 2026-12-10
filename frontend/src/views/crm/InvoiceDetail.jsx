@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router'
-import { apiGetInvoice, apiGetCurrencies, apiMarkInvoicePaid, apiShareInvoice } from '@/services/CrmService'
+import { apiGetInvoice, apiGetCurrencies, apiMarkInvoicePaid, apiRecordInvoicePayment, apiDeleteInvoicePayment, apiShareInvoice } from '@/services/CrmService'
 import { apiGetProfile } from '@/services/AuthService'
 import { PiShareNetworkBold, PiCheckBold } from 'react-icons/pi'
 
@@ -35,6 +35,17 @@ const InvoiceDetail = () => {
     const [error, setError] = useState(null)
     const [markingPaid, setMarkingPaid] = useState(false)
     const [shareCopied, setShareCopied] = useState(false)
+    const [paymentModalOpen, setPaymentModalOpen] = useState(false)
+    const [paymentSaving, setPaymentSaving] = useState(false)
+    const [paymentForm, setPaymentForm] = useState({
+        mode: 'percent',
+        percentage: '50',
+        amount: '',
+        label: 'Advance Payment',
+        payment_date: new Date().toISOString().split('T')[0],
+        payment_method: 'Direct Bank Wire / UPI / Stripe',
+        notes: '',
+    })
     const [portalProfile, setPortalProfile] = useState(null)
 
     useEffect(() => {
@@ -97,6 +108,57 @@ const InvoiceDetail = () => {
         }
     }
 
+    const handleOpenPaymentModal = () => {
+        const total = Number(invoice?.total || 0)
+        const paid = Number(invoice?.amount_paid || 0)
+        const remaining = Math.max(0, Math.round((total - paid) * 100) / 100)
+        const existingPayments = invoice?.payments || []
+        const isFirst = existingPayments.length === 0 && paid === 0
+        setPaymentForm({
+            mode: isFirst ? 'percent' : 'amount',
+            percentage: isFirst ? '50' : '',
+            amount: String(remaining),
+            label: isFirst ? 'Advance Payment' : `Installment ${existingPayments.length + 1}`,
+            payment_date: new Date().toISOString().split('T')[0],
+            payment_method: invoice?.payment_method || 'Direct Bank Wire / UPI / Stripe',
+            notes: '',
+        })
+        setPaymentModalOpen(true)
+    }
+
+    const handleRecordPayment = async (e) => {
+        e.preventDefault()
+        if (!invoice) return
+        try {
+            setPaymentSaving(true)
+            const updated = await apiRecordInvoicePayment(invoice.id, {
+                mode: paymentForm.mode,
+                amount: paymentForm.mode === 'amount' ? parseFloat(paymentForm.amount) : undefined,
+                percentage: paymentForm.mode === 'percent' ? parseFloat(paymentForm.percentage) : undefined,
+                label: paymentForm.label,
+                payment_date: paymentForm.payment_date,
+                payment_method: paymentForm.payment_method,
+                notes: paymentForm.notes,
+            })
+            setInvoice(updated)
+            setPaymentModalOpen(false)
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to record payment')
+        } finally {
+            setPaymentSaving(false)
+        }
+    }
+
+    const handleDeletePayment = async (paymentId) => {
+        if (!invoice || !window.confirm('Remove this payment installment?')) return
+        try {
+            const updated = await apiDeleteInvoicePayment(invoice.id, paymentId)
+            setInvoice(updated)
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to remove payment')
+        }
+    }
+
     const handlePrint = () => {
         window.print()
     }
@@ -135,6 +197,11 @@ const InvoiceDetail = () => {
     const taxAmount = (subtotal * taxRate) / 100
     const discountAmount = Number(invoice.discount || 0)
     const grandTotal = Number(invoice.total || 0)
+    const payments = invoice.payments || []
+    const amountPaid = invoice.status === 'paid' && Number(invoice.amount_paid || 0) === 0
+        ? grandTotal
+        : Number(invoice.amount_paid || 0)
+    const balanceDue = Math.max(0, Math.round((grandTotal - amountPaid) * 100) / 100)
     const convertedINR = grandTotal * exchangeRate
 
     return (
@@ -177,15 +244,24 @@ const InvoiceDetail = () => {
                         Download PDF
                     </a>
                     {!isPaid && (
-                        <button
-                            type="button"
-                            className="btn btn--primary"
-                            disabled={markingPaid}
-                            onClick={handleMarkPaid}
-                        >
-                            <svg className="icon" aria-hidden="true"><use href="#i-check"/></svg>
-                            {markingPaid ? 'Updating…' : 'Mark as Paid'}
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                className="btn"
+                                onClick={handleOpenPaymentModal}
+                            >
+                                + Record Installment
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn--primary"
+                                disabled={markingPaid}
+                                onClick={handleMarkPaid}
+                            >
+                                <svg className="icon" aria-hidden="true"><use href="#i-check"/></svg>
+                                {markingPaid ? 'Updating…' : 'Mark as Paid'}
+                            </button>
+                        </>
                     )}
                 </div>
             </div>
@@ -297,9 +373,23 @@ const InvoiceDetail = () => {
                             <span className="num">-{currencySymbol}{discountAmount.toFixed(2)}</span>
                         </div>
                     )}
+                    {amountPaid > 0 && (
+                        <>
+                            <div>
+                                <span className="t-3">Total Billed</span>
+                                <span className="num">{currencySymbol}{grandTotal.toFixed(2)} {invoice.currency_code}</span>
+                            </div>
+                            <div>
+                                <span className="t-3">Amount Paid</span>
+                                <span className="num" style={{ color: '#10B981', fontWeight: 600 }}>
+                                    -{currencySymbol}{amountPaid.toFixed(2)} {invoice.currency_code}
+                                </span>
+                            </div>
+                        </>
+                    )}
                     <div className="grand">
-                        <span>Amount due</span>
-                        <span className="num">{currencySymbol}{grandTotal.toFixed(2)} {invoice.currency_code}</span>
+                        <span>{isPaid ? 'Total Paid' : 'Balance due'}</span>
+                        <span className="num">{currencySymbol}{(isPaid ? grandTotal : balanceDue).toFixed(2)} {invoice.currency_code}</span>
                     </div>
                     <div className="mt-2" style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span className="t-3 t-xs">Take-Home (Net INR)</span>
@@ -309,12 +399,200 @@ const InvoiceDetail = () => {
                     </div>
                 </div>
 
+                {/* Installment / Payment History */}
+                {payments.length > 0 && (
+                    <div className="mt-6" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-4)' }}>
+                        <strong className="t-sm d-block mb-3">Installment &amp; Payment History</strong>
+                        <div className="table-scroll">
+                            <table className="table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Installment</th>
+                                        <th scope="col">Method</th>
+                                        <th scope="col" className="num">Amount</th>
+                                        <th scope="col" className="ta-r no-print">Remove</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {payments.map((p) => (
+                                        <tr key={p.id}>
+                                            <td className="mono t-xs">{formatDate(p.payment_date)}</td>
+                                            <td>
+                                                <strong>{p.label || 'Payment'}</strong>
+                                                {p.percentage && <span className="badge ml-2">{Number(p.percentage)}%</span>}
+                                            </td>
+                                            <td className="t-xs t-3">{p.payment_method || '—'}</td>
+                                            <td className="num fw-6">{currencySymbol}{Number(p.amount).toFixed(2)} {invoice.currency_code}</td>
+                                            <td className="ta-r no-print">
+                                                <button
+                                                    type="button"
+                                                    className="icon-btn icon-btn--sm"
+                                                    title="Remove payment"
+                                                    onClick={() => handleDeletePayment(p.id)}
+                                                >
+                                                    <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+
                 {/* Footer Notes */}
                 <p className="t-sm t-3 mt-6">
                     {invoice.notes ||
                         'Payment within agreed terms. Thank you for your partnership — questions regarding this invoice can be directed to billing@freelancer.studio.'}
                 </p>
             </article>
+
+            {/* Record Advance / Installment Payment Modal */}
+            {paymentModalOpen && (
+                <div
+                    className="no-print"
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                    onClick={() => setPaymentModalOpen(false)}
+                >
+                    <div
+                        className="modal"
+                        style={{ display: 'block', margin: 0, width: 'min(30rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <form onSubmit={handleRecordPayment}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>Record Payment / Installment</h2>
+                                    <p>
+                                        {invoice.invoice_number} · Balance Due:{' '}
+                                        <strong>{invoice.currency_code} {balanceDue.toFixed(2)}</strong>
+                                    </p>
+                                </div>
+                                <button type="button" className="icon-btn icon-btn--sm" onClick={() => setPaymentModalOpen(false)}>
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                                </button>
+                            </div>
+                            <div className="modal-body stack gap-4">
+                                <div className="chips" role="group">
+                                    <button
+                                        type="button"
+                                        className="chip"
+                                        aria-pressed={paymentForm.mode === 'percent'}
+                                        onClick={() => setPaymentForm({ ...paymentForm, mode: 'percent' })}
+                                    >
+                                        By Percentage (%)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="chip"
+                                        aria-pressed={paymentForm.mode === 'amount'}
+                                        onClick={() => setPaymentForm({ ...paymentForm, mode: 'amount' })}
+                                    >
+                                        By Specific Amount ({invoice.currency_code})
+                                    </button>
+                                </div>
+
+                                {paymentForm.mode === 'percent' ? (
+                                    <div className="field">
+                                        <label className="label">Percentage of Invoice Total (%)</label>
+                                        <div className="chips mb-2">
+                                            {[25, 30, 40, 50, 100].map((pct) => (
+                                                <button
+                                                    key={pct}
+                                                    type="button"
+                                                    className="chip"
+                                                    aria-pressed={String(paymentForm.percentage) === String(pct)}
+                                                    onClick={() => setPaymentForm({ ...paymentForm, percentage: String(pct) })}
+                                                >
+                                                    {pct}%
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            max="100"
+                                            required
+                                            className="control"
+                                            value={paymentForm.percentage}
+                                            onChange={(e) => setPaymentForm({ ...paymentForm, percentage: e.target.value })}
+                                        />
+                                        <small className="t-xs t-3 d-block mt-1">
+                                            Calculated amount: <strong>{invoice.currency_code} {((grandTotal * (parseFloat(paymentForm.percentage) || 0)) / 100).toFixed(2)}</strong>
+                                        </small>
+                                    </div>
+                                ) : (
+                                    <div className="field">
+                                        <label className="label">Payment Amount ({invoice.currency_code}) *</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            required
+                                            className="control"
+                                            value={paymentForm.amount}
+                                            onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                                            autoFocus
+                                        />
+                                    </div>
+                                )}
+
+                                <div className="field">
+                                    <label className="label">Installment Label</label>
+                                    <input
+                                        type="text"
+                                        className="control"
+                                        placeholder="e.g. Advance Payment (40%), Milestone 2"
+                                        value={paymentForm.label}
+                                        onChange={(e) => setPaymentForm({ ...paymentForm, label: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="row gap-3">
+                                    <div className="field grow">
+                                        <label className="label">Payment Date</label>
+                                        <input
+                                            type="date"
+                                            required
+                                            className="control"
+                                            value={paymentForm.payment_date}
+                                            onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field grow">
+                                        <label className="label">Method</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            value={paymentForm.payment_method}
+                                            onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="modal-foot">
+                                <button type="button" className="btn" onClick={() => setPaymentModalOpen(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={paymentSaving}>
+                                    {paymentSaving ? 'Recording…' : 'Record Payment'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

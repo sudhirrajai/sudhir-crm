@@ -265,6 +265,21 @@ export async function apiMarkInvoicePaid(id) {
     })
 }
 
+export async function apiRecordInvoicePayment(invoiceId, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/invoices/${invoiceId}/payments`,
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiDeleteInvoicePayment(invoiceId, paymentId) {
+    return ApiService.fetchDataWithAxios({
+        url: `/invoices/${invoiceId}/payments/${paymentId}`,
+        method: 'delete',
+    })
+}
+
 // VPS & Hosting Subscriptions Tracker
 export async function apiGetHostingSubscriptions(params) {
     return ApiService.fetchDataWithAxios({

@@ -242,12 +242,54 @@
           <td class="val">-{{ $invoice->currency_symbol ?: '$' }}{{ number_format((float)$invoice->discount, 2) }}</td>
         </tr>
       @endif
+      @if((float)($invoice->amount_paid ?? 0) > 0)
+        <tr>
+          <td class="muted">Total Billed</td>
+          <td class="val">{{ $invoice->currency_symbol ?: '$' }}{{ number_format((float)$invoice->total, 2) }} {{ $invoice->currency_code }}</td>
+        </tr>
+        <tr>
+          <td class="muted">Amount Paid</td>
+          <td class="val">-{{ $invoice->currency_symbol ?: '$' }}{{ number_format((float)$invoice->amount_paid, 2) }} {{ $invoice->currency_code }}</td>
+        </tr>
+      @endif
+      @php
+        $balanceDue = max(0, (float)$invoice->total - (float)($invoice->amount_paid ?? 0));
+      @endphp
       <tr class="grand">
-        <td>{{ $invoice->status === 'paid' ? 'Total Paid' : 'Amount Due' }}</td>
-        <td class="val">{{ $invoice->currency_symbol ?: '$' }}{{ number_format((float)$invoice->total, 2) }} {{ $invoice->currency_code }}</td>
+        <td>{{ $invoice->status === 'paid' ? 'Total Paid' : 'Balance Due' }}</td>
+        <td class="val">{{ $invoice->currency_symbol ?: '$' }}{{ number_format($invoice->status === 'paid' ? (float)$invoice->total : $balanceDue, 2) }} {{ $invoice->currency_code }}</td>
       </tr>
     </table>
   </div>
+
+  @if($invoice->payments && $invoice->payments->count() > 0)
+    <div style="margin-top: 18px;">
+      <div class="meta-label" style="margin-bottom: 6px;">Installment &amp; Payment History</div>
+      <table class="items">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Installment</th>
+            <th>Method</th>
+            <th class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach($invoice->payments as $p)
+            <tr>
+              <td>{{ \Carbon\Carbon::parse($p->payment_date)->format('M d, Y') }}</td>
+              <td>
+                <strong>{{ $p->label ?: 'Payment' }}</strong>
+                @if($p->percentage) ({{ number_format((float)$p->percentage, 2) }}%) @endif
+              </td>
+              <td>{{ $p->payment_method ?: '-' }}</td>
+              <td class="num"><strong>{{ $invoice->currency_symbol ?: '$' }}{{ number_format((float)$p->amount, 2) }} {{ $invoice->currency_code }}</strong></td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  @endif
 
   <div class="footer-note">
     {{ $invoice->notes ?: $studio['invoice_footer'] ?: 'Payment within agreed terms. Thank you for your business.' }}

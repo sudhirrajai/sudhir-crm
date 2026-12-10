@@ -101,8 +101,14 @@ class ClientPortalController extends Controller
         }
 
         $totalBilled = (float) $invoices->sum('total');
-        $totalPaid = (float) $invoices->where('status', 'paid')->sum('total');
-        $totalOutstanding = (float) $invoices->whereIn('status', ['sent', 'overdue'])->sum('total');
+        $totalPaid = (float) $invoices->sum(function ($inv) {
+            return $inv->status === 'paid' && (float) ($inv->amount_paid ?? 0) === 0.0
+                ? (float) $inv->total
+                : (float) ($inv->amount_paid ?? 0);
+        });
+        $totalOutstanding = (float) $invoices->whereIn('status', ['sent', 'partial', 'overdue'])->sum(function ($inv) {
+            return max(0, (float) $inv->total - (float) ($inv->amount_paid ?? 0));
+        });
 
         return response()->json([
             'client' => $client,

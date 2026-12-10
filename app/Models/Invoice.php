@@ -25,11 +25,16 @@ class Invoice extends Model
         'tax_amount',
         'discount',
         'total',
+        'amount_paid',
         'status',
         'payment_method',
         'paid_at',
         'notes',
         'share_token',
+    ];
+
+    protected $appends = [
+        'balance_due',
     ];
 
     protected function casts(): array
@@ -42,8 +47,14 @@ class Invoice extends Model
             'tax_amount' => 'decimal:2',
             'discount' => 'decimal:2',
             'total' => 'decimal:2',
+            'amount_paid' => 'decimal:2',
             'paid_at' => 'datetime',
         ];
+    }
+
+    public function getBalanceDueAttribute(): float
+    {
+        return max(0, round((float) $this->total - (float) ($this->amount_paid ?? 0), 2));
     }
 
     public function client(): BelongsTo
@@ -59,5 +70,10 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class)->orderBy('payment_date', 'asc')->orderBy('id', 'asc');
     }
 }

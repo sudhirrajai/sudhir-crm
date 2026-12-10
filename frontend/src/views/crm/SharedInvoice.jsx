@@ -201,13 +201,64 @@ const SharedInvoice = () => {
                                     </span>
                                 </div>
                             )}
+                            {Number(invoice.amount_paid || 0) > 0 && (
+                                <>
+                                    <div>
+                                        <span className="t-3">Total Billed</span>
+                                        <span className="num">
+                                            {invoice.currency_symbol || '$'}{Number(invoice.total).toFixed(2)} {invoice.currency_code}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="t-3">Amount Paid</span>
+                                        <span className="num" style={{ color: '#10B981', fontWeight: 600 }}>
+                                            -{invoice.currency_symbol || '$'}{Number(invoice.amount_paid).toFixed(2)} {invoice.currency_code}
+                                        </span>
+                                    </div>
+                                </>
+                            )}
                             <div className="grand">
-                                <span>{isPaid ? 'Total Paid' : 'Amount due'}</span>
+                                <span>{isPaid ? 'Total Paid' : 'Balance due'}</span>
                                 <span className="num">
-                                    {invoice.currency_symbol || '$'}{Number(invoice.total).toFixed(2)} {invoice.currency_code}
+                                    {invoice.currency_symbol || '$'}
+                                    {(isPaid ? Number(invoice.total) : Math.max(0, Number(invoice.total) - Number(invoice.amount_paid || 0))).toFixed(2)}{' '}
+                                    {invoice.currency_code}
                                 </span>
                             </div>
                         </div>
+
+                        {(invoice.payments || []).length > 0 && (
+                            <div className="mt-6" style={{ borderTop: '1px solid var(--surface-3)', paddingTop: 'var(--s-4)' }}>
+                                <strong className="t-sm d-block mb-3">Installment &amp; Payment History</strong>
+                                <div className="table-scroll">
+                                    <table className="table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Date</th>
+                                                <th scope="col">Installment</th>
+                                                <th scope="col">Method</th>
+                                                <th scope="col" className="num">Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {invoice.payments.map((p) => (
+                                                <tr key={p.id}>
+                                                    <td className="mono t-xs">{formatDate(p.payment_date)}</td>
+                                                    <td>
+                                                        <strong>{p.label || 'Payment'}</strong>
+                                                        {p.percentage && <span className="badge ml-2">{Number(p.percentage)}%</span>}
+                                                    </td>
+                                                    <td className="t-xs t-3">{p.payment_method || '—'}</td>
+                                                    <td className="num fw-6">
+                                                        {invoice.currency_symbol || '$'}{Number(p.amount).toFixed(2)} {invoice.currency_code}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
 
                         <p className="t-sm t-3 mt-6">
                             {invoice.notes || invoice.studio?.invoice_footer || 'Payment within agreed terms. Thank you for your business.'}

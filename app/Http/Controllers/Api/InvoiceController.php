@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CrmSetting;
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
 use App\Models\Currency;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ class InvoiceController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Invoice::with(['client:id,name,company_name,email,currency_code', 'project:id,name', 'items']);
+        $query = Invoice::with(['client:id,name,company_name,email,currency_code', 'project:id,name', 'items', 'payments']);
 
         if ($request->has('client_id')) {
             $query->where('client_id', $request->client_id);
@@ -46,7 +47,7 @@ class InvoiceController extends Controller
             'due_date' => 'required|date|after_or_equal:issue_date',
             'tax_rate' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
-            'status' => 'required|in:draft,sent,paid,overdue,cancelled',
+            'status' => 'required|in:draft,sent,partial,paid,overdue,cancelled',
             'payment_method' => 'nullable|string|max:50',
             'notes' => 'nullable|string',
             'time_log_ids' => 'nullable|array',
@@ -127,7 +128,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice): JsonResponse
     {
-        $invoice->load(['client', 'project', 'items']);
+        $invoice->load(['client', 'project', 'items', 'payments']);
         return response()->json($invoice);
     }
 
@@ -143,7 +144,7 @@ class InvoiceController extends Controller
             'due_date' => 'required|date|after_or_equal:issue_date',
             'tax_rate' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
-            'status' => 'required|in:draft,sent,paid,overdue,cancelled',
+            'status' => 'required|in:draft,sent,partial,paid,overdue,cancelled',
             'payment_method' => 'nullable|string|max:50',
             'notes' => 'nullable|string',
             'time_log_ids' => 'nullable|array',
@@ -222,11 +223,133 @@ class InvoiceController extends Controller
 
     public function markAsPaid(Invoice $invoice): JsonResponse
     {
-        $invoice->update([
-            'status' => 'paid',
-            'paid_at' => now(),
-        ]);
+        DB::transaction(function () use ($invoice) {
+            $remaining = max(0, round((float) $invoice->total - (float) ($invoice->amount_paid ?? 0), 2));
+            if ($remaining > 0) {
+                $invoice->payments()->create([
+                    'amount' => $remaining,
+                    'percentage' => (float) $invoice->total > 0 ? round(($remaining / (float) $invoice->total) * 100, 2) : null,
+                    'label' => $invoice->payments()->count() > 0 ? 'Final Balance Payment' : 'Full Payment',
+                    'payment_date' => now()->toDateString(),
+                    'payment_method' => $invoice->payment_method,
+                ]);
+            }
+
+            $invoice->update([
+                'amount_paid' => $invoice->total,
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
+        });
+
+        $invoice->load(['client', 'project', 'items', 'payments']);
         return response()->json($invoice);
+    }
+
+    public function recordPayment(Request $request, Invoice $invoice): JsonResponse
+    {
+        $validated = $request->validate([
+            'mode' => 'nullable|in:amount,percent',
+            'amount' => 'nullable|numeric|min:0.01',
+            'percentage' => 'nullable|numeric|min:0.01|max:100',
+            'label' => 'nullable|string|max:120',
+            'payment_date' => 'nullable|date',
+            'payment_method' => 'nullable|string|max:80',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        $mode = $validated['mode'] ?? (!empty($validated['percentage']) ? 'percent' : 'amount');
+        $invoiceTotal = (float) $invoice->total;
+
+        if ($mode === 'percent') {
+            $pct = (float) ($validated['percentage'] ?? 0);
+            if ($pct <= 0 || $pct > 100) {
+                return response()->json(['message' => 'Percentage must be between 0.01 and 100.'], 422);
+            }
+            $payAmount = round($invoiceTotal * ($pct / 100), 2);
+            $pctStored = round($pct, 2);
+        } else {
+            $payAmount = round((float) ($validated['amount'] ?? 0), 2);
+            $pctStored = $invoiceTotal > 0 ? round(($payAmount / $invoiceTotal) * 100, 2) : null;
+        }
+
+        if ($payAmount <= 0) {
+            return response()->json(['message' => 'Payment amount must be greater than 0.'], 422);
+        }
+
+        $remaining = max(0, round($invoiceTotal - (float) ($invoice->amount_paid ?? 0), 2));
+        if ($payAmount > $remaining + 0.01) {
+            return response()->json([
+                'message' => "Payment amount ({$invoice->currency_code} {$payAmount}) exceeds remaining balance ({$invoice->currency_code} {$remaining}).",
+            ], 422);
+        }
+
+        // Clamp rounding edge by 1 cent
+        if ($payAmount > $remaining) {
+            $payAmount = $remaining;
+        }
+
+        DB::transaction(function () use ($invoice, $payAmount, $pctStored, $validated) {
+            $count = $invoice->payments()->count();
+            $defaultLabel = $count === 0
+                ? ($pctStored && $pctStored < 100 ? "Advance ({$pctStored}%)" : 'Payment')
+                : 'Installment ' . ($count + 1);
+
+            $invoice->payments()->create([
+                'amount' => $payAmount,
+                'percentage' => $pctStored,
+                'label' => !empty($validated['label']) ? $validated['label'] : $defaultLabel,
+                'payment_date' => $validated['payment_date'] ?? now()->toDateString(),
+                'payment_method' => $validated['payment_method'] ?? $invoice->payment_method,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $this->syncInvoicePaymentTotals($invoice);
+        });
+
+        $invoice->load(['client', 'project', 'items', 'payments']);
+        return response()->json($invoice, 201);
+    }
+
+    public function deletePayment(Invoice $invoice, InvoicePayment $payment): JsonResponse
+    {
+        if ((int) $payment->invoice_id !== (int) $invoice->id) {
+            return response()->json(['message' => 'Payment does not belong to this invoice.'], 404);
+        }
+
+        DB::transaction(function () use ($invoice, $payment) {
+            $payment->delete();
+            $this->syncInvoicePaymentTotals($invoice);
+        });
+
+        $invoice->load(['client', 'project', 'items', 'payments']);
+        return response()->json($invoice);
+    }
+
+    private function syncInvoicePaymentTotals(Invoice $invoice): void
+    {
+        $paidSum = round((float) $invoice->payments()->sum('amount'), 2);
+        $total = (float) $invoice->total;
+
+        if ($paidSum >= $total - 0.01 && $total > 0) {
+            $invoice->update([
+                'amount_paid' => $total,
+                'status' => 'paid',
+                'paid_at' => $invoice->paid_at ?? now(),
+            ]);
+        } elseif ($paidSum > 0) {
+            $invoice->update([
+                'amount_paid' => $paidSum,
+                'status' => 'partial',
+                'paid_at' => null,
+            ]);
+        } else {
+            $invoice->update([
+                'amount_paid' => 0,
+                'status' => $invoice->status === 'paid' || $invoice->status === 'partial' ? 'sent' : $invoice->status,
+                'paid_at' => null,
+            ]);
+        }
     }
 
     public function destroy(Invoice $invoice): JsonResponse
@@ -254,6 +377,7 @@ class InvoiceController extends Controller
             'client:id,name,company_name,email,address,currency_code',
             'project:id,name',
             'items',
+            'payments',
         ])->where('share_token', $token)->first();
 
         if (!$invoice) {
@@ -268,7 +392,7 @@ class InvoiceController extends Controller
 
     public function downloadPdf(Invoice $invoice)
     {
-        $invoice->load(['client:id,name,company_name,email,address,currency_code', 'project:id,name', 'items']);
+        $invoice->load(['client:id,name,company_name,email,address,currency_code', 'project:id,name', 'items', 'payments']);
         $studio = $this->getStudioMeta();
 
         $pdf = Pdf::loadView('pdf.invoice', [
@@ -286,6 +410,7 @@ class InvoiceController extends Controller
             'client:id,name,company_name,email,address,currency_code',
             'project:id,name',
             'items',
+            'payments',
         ])->where('share_token', $token)->firstOrFail();
 
         $studio = $this->getStudioMeta();

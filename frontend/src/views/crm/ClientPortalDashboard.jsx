@@ -222,7 +222,12 @@ const ClientPortalDashboard = () => {
                                         <div className="t-3">Due: {new Date(inv.due_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
                                     </td>
                                     <td className="num fw-6">
-                                        {inv.currency_code} {Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                        <div>{inv.currency_code} {Number(inv.total).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                                        {Number(inv.amount_paid || 0) > 0 && inv.status !== 'paid' && (
+                                            <small className="t-xs t-3 d-block">
+                                                Paid: {inv.currency_code} {Number(inv.amount_paid).toFixed(2)} · Bal: {inv.currency_code} {Math.max(0, Number(inv.total) - Number(inv.amount_paid)).toFixed(2)}
+                                            </small>
+                                        )}
                                     </td>
                                     <td>
                                         <span className={`status ${inv.status === 'paid' ? 'is-good' : inv.status === 'overdue' ? 'is-alert' : 'is-wait'}`}>
