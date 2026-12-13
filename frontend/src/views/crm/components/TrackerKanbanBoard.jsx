@@ -78,6 +78,7 @@ const TrackerKanbanBoard = ({
     portalToken = '',
     ownerNameFallback = 'Sudhir Rajai',
     onTasksLoaded,
+    onConnectionChange,
 }) => {
     const [loading, setLoading] = useState(true)
     const [connected, setConnected] = useState(true)
@@ -148,6 +149,7 @@ const TrackerKanbanBoard = ({
 
             if (data?.connected === false || data?.configured === false) {
                 setConnected(false)
+                onConnectionChange?.(false)
                 setBoards([])
                 setIssues([])
                 setMembers([])
@@ -155,6 +157,7 @@ const TrackerKanbanBoard = ({
             }
 
             setConnected(true)
+            onConnectionChange?.(true)
             setTrackerUrl(data?.tracker_url || 'https://tracker.vmcore.in')
             setTrackerProjectId(data?.tracker_project_id || '')
             setTrackerKey(data?.tracker_key || '')

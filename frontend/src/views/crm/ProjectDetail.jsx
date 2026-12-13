@@ -43,6 +43,7 @@ const ProjectDetail = () => {
     const navigate = useNavigate()
 
     const [project, setProject] = useState(null)
+    const [trackerConnected, setTrackerConnected] = useState(false)
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(null)
@@ -957,12 +958,13 @@ const ProjectDetail = () => {
 
             {/* Synced Project Tracker Kanban Board */}
             <div className="mb-6">
-                <TrackerKanbanBoard projectId={project.id} />
+                <TrackerKanbanBoard projectId={project.id} onConnectionChange={setTrackerConnected} />
             </div>
 
             {/* Milestones Track & Task Board */}
             <div className="grid mb-6">
-                {/* Tasks Kanban / List */}
+                {/* Tasks Kanban / List (fallback when Tracker not connected) */}
+                {!trackerConnected && (
                 <section className={`card ${taskViewMode === 'kanban' ? 'span-12' : 'span-8 xl-12'}`} aria-labelledby="tasksTitle">
                     <div className="card-head">
                         <div>
@@ -1179,6 +1181,7 @@ const ProjectDetail = () => {
                         </ul>
                     )}
                 </section>
+                )}
 
                 {/* Milestones Track */}
                 <section className={`card ${taskViewMode === 'kanban' ? 'span-12' : 'span-4 xl-12'}`} aria-labelledby="mileTitle">

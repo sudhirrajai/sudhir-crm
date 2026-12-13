@@ -53,6 +53,7 @@ class TrackerController extends Controller
 
         $syncedClients = 0;
         $syncedProjects = 0;
+        $syncedTasks = 0;
         $errors = [];
 
         foreach (Client::all() as $client) {
@@ -69,6 +70,7 @@ class TrackerController extends Controller
             try {
                 if ($this->tracker->syncProject($project)) {
                     $syncedProjects++;
+                    $syncedTasks += $this->tracker->syncProjectTasks($project);
                 }
             } catch (\Throwable $e) {
                 $errors[] = "Project {$project->name}: " . $e->getMessage();
@@ -76,9 +78,10 @@ class TrackerController extends Controller
         }
 
         return response()->json([
-            'message' => "Synced {$syncedClients} client(s) and {$syncedProjects} project(s).",
+            'message' => "Synced {$syncedClients} client(s), {$syncedProjects} project(s), and {$syncedTasks} task(s).",
             'synced_clients' => $syncedClients,
             'synced_projects' => $syncedProjects,
+            'synced_tasks' => $syncedTasks,
             'errors' => $errors,
         ]);
     }

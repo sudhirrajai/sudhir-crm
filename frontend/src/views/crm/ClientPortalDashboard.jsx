@@ -43,6 +43,7 @@ const ClientPortalDashboard = () => {
     const [drawerOpen, setDrawerOpen] = useState(false)
     const [isDark, setIsDark] = useState(() => document.documentElement.getAttribute('data-theme') === 'dark')
     const [selectedProject, setSelectedProject] = useState(null)
+    const [trackerConnected, setTrackerConnected] = useState(false)
     const [projectDetail, setProjectDetail] = useState(null)
     const [loadingProject, setLoadingProject] = useState(false)
     const [viewerFile, setViewerFile] = useState(null)
@@ -762,10 +763,12 @@ const ClientPortalDashboard = () => {
                                                         isClientPortal={true}
                                                         portalToken={localStorage.getItem(PORTAL_TOKEN_KEY) || ''}
                                                         ownerNameFallback={ownerName}
+                                                        onConnectionChange={setTrackerConnected}
                                                     />
                                                 </div>
 
-                                                {/* Client Tasks Kanban Board (only shows tasks added by this client) */}
+                                                {/* Client Tasks Kanban Board (fallback when Tracker not connected) */}
+                                                {!trackerConnected && (
                                                 <section className="card mb-6" aria-labelledby="clientTasksTitle">
                                                     <div className="card-head">
                                                         <div>
@@ -969,6 +972,7 @@ const ClientPortalDashboard = () => {
                                                         </ul>
                                                     )}
                                                 </section>
+                                                )}
 
                                                 {/* Milestones (only render if milestones exist) */}
                                                 {pMilestones.length > 0 && (

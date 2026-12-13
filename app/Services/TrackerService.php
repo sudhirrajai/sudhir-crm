@@ -255,6 +255,12 @@ class TrackerService
             throw new \RuntimeException('Unable to link project with Tracker.');
         }
 
+        try {
+            $this->syncProjectTasks($project);
+        } catch (\Throwable $e) {
+            \Log::warning('Legacy task sync skipped: ' . $e->getMessage());
+        }
+
         $wsId = $this->getWorkspaceId();
         $boards = $this->request('get', "/api/projects/{$trackerProjectId}/boards");
         $issues = $this->request('get', '/api/issues', [
@@ -331,6 +337,107 @@ class TrackerService
         ];
 
         return $this->request('post', '/api/issues', $body);
+    }
+
+    public function syncProjectTasks(Project $project): int
+    {
+        if (!$this->isConfigured()) {
+            return 0;
+        }
+
+        $tasks = $project->tasks ?? [];
+        if (!is_array($tasks) || empty($tasks)) {
+            return 0;
+        }
+
+        $needsSync = false;
+        foreach ($tasks as $t) {
+            if (empty($t['tracker_issue_id']) && !empty($t['title'])) {
+                $needsSync = true;
+                break;
+            }
+        }
+        if (!$needsSync) {
+            return 0;
+        }
+
+        $trackerProjectId = $this->syncProject($project);
+        if (!$trackerProjectId) {
+            return 0;
+        }
+
+        $boards = $this->request('get', "/api/projects/{$trackerProjectId}/boards");
+        $boardsList = is_array($boards) ? $boards : [];
+
+        $findBoardId = function (string $status) use ($boardsList): ?string {
+            $needleMap = [
+                'done' => ['done', 'complete'],
+                'review' => ['review', 'testing'],
+                'in_progress' => ['progress'],
+                'todo' => ['backlog', 'plan', 'to do', 'todo'],
+            ];
+            $needles = $needleMap[$status] ?? ['backlog', 'plan'];
+            foreach ($boardsList as $b) {
+                $name = strtolower((string) ($b['name'] ?? ''));
+                foreach ($needles as $n) {
+                    if (str_contains($name, $n)) {
+                        return (string) ($b['id'] ?? '');
+                    }
+                }
+            }
+            return isset($boardsList[0]['id']) ? (string) $boardsList[0]['id'] : null;
+        };
+
+        $syncedCount = 0;
+        $changed = false;
+
+        foreach ($tasks as $idx => $t) {
+            if (!empty($t['tracker_issue_id']) || empty($t['title'])) {
+                continue;
+            }
+
+            $status = (string) ($t['status'] ?? (!empty($t['completed']) ? 'done' : 'todo'));
+            $boardId = $findBoardId($status);
+            $trackerStatus = match ($status) {
+                'done' => 'done',
+                'review' => 'review',
+                'in_progress' => 'in_progress',
+                default => 'backlog',
+            };
+
+            $labels = [];
+            if (!empty($t['category'])) {
+                $labels[] = (string) $t['category'];
+            }
+            $isClientCreated = ($t['created_by'] ?? null) === 'client';
+            $clientId = $t['created_by_client_id'] ?? $project->client_id;
+            if ($isClientCreated && $clientId) {
+                $labels[] = 'client:' . $clientId;
+            }
+
+            $created = $this->createIssue($project, [
+                'title' => (string) $t['title'],
+                'description' => (string) ($t['description'] ?? ''),
+                'board_id' => $boardId,
+                'status' => $trackerStatus,
+                'priority' => (string) ($t['priority'] ?? 'medium'),
+                'type' => 'task',
+                'assignee_id' => $this->getOwnerId() ?: null,
+                'labels' => array_values(array_unique($labels)),
+            ]);
+
+            if (!empty($created['id'])) {
+                $tasks[$idx]['tracker_issue_id'] = (string) $created['id'];
+                $changed = true;
+                $syncedCount++;
+            }
+        }
+
+        if ($changed) {
+            $project->update(['tasks' => $tasks]);
+        }
+
+        return $syncedCount;
     }
 
     public function updateIssue(Project $project, string $issueId, array $payload, ?Client $asClient = null): array
