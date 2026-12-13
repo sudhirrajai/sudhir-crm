@@ -4,6 +4,7 @@ import PicaSprite from '@/components/pica/PicaSprite'
 import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
 import RichTextEditor from './components/RichTextEditor'
+import TrackerKanbanBoard from './components/TrackerKanbanBoard'
 import { PiEyeBold } from 'react-icons/pi'
 
 const PORTAL_TOKEN_KEY = 'client_portal_token'
@@ -754,6 +755,16 @@ const ClientPortalDashboard = () => {
                                             </div>
                                         ) : (
                                             <>
+                                                {/* Synced Project Tracker Kanban Board (Client Scoped) */}
+                                                <div className="mb-6">
+                                                    <TrackerKanbanBoard
+                                                        projectId={p.id}
+                                                        isClientPortal={true}
+                                                        portalToken={localStorage.getItem(PORTAL_TOKEN_KEY) || ''}
+                                                        ownerNameFallback={ownerName}
+                                                    />
+                                                </div>
+
                                                 {/* Client Tasks Kanban Board (only shows tasks added by this client) */}
                                                 <section className="card mb-6" aria-labelledby="clientTasksTitle">
                                                     <div className="card-head">

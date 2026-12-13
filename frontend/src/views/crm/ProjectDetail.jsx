@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
 import RichTextEditor from './components/RichTextEditor'
+import TrackerKanbanBoard from './components/TrackerKanbanBoard'
 import {
     apiGetProject,
     apiUpdateProject,
@@ -952,6 +953,11 @@ const ProjectDetail = () => {
                         </span>
                     </div>
                 </section>
+            </div>
+
+            {/* Synced Project Tracker Kanban Board */}
+            <div className="mb-6">
+                <TrackerKanbanBoard projectId={project.id} />
             </div>
 
             {/* Milestones Track & Task Board */}

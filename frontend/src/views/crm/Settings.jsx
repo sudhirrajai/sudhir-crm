@@ -3,6 +3,9 @@ import {
     apiGetAiSettings,
     apiUpdateAiSettings,
     apiTestAiConnection,
+    apiGetTrackerSettings,
+    apiConnectTracker,
+    apiSyncAllTracker,
 } from '@/services/CrmService'
 import PicaSelect from '@/components/ui/PicaSelect'
 import {
@@ -55,6 +58,16 @@ const Settings = () => {
     const [testingGroq, setTestingGroq] = useState(false)
     const [groqTestResult, setGroqTestResult] = useState(null)
 
+    // Project Tracker Integration state
+    const [trackerUrl, setTrackerUrl] = useState('https://tracker.vmcore.in')
+    const [trackerEmail, setTrackerEmail] = useState('')
+    const [trackerPassword, setTrackerPassword] = useState('')
+    const [showTrackerPassword, setShowTrackerPassword] = useState(false)
+    const [trackerConnected, setTrackerConnected] = useState(false)
+    const [connectingTracker, setConnectingTracker] = useState(false)
+    const [syncingTracker, setSyncingTracker] = useState(false)
+    const [trackerStatus, setTrackerStatus] = useState(null)
+
     useEffect(() => {
         loadSettings()
     }, [])
@@ -62,7 +75,10 @@ const Settings = () => {
     const loadSettings = async () => {
         try {
             setLoading(true)
-            const resp = await apiGetAiSettings()
+            const [resp, trackerResp] = await Promise.all([
+                apiGetAiSettings(),
+                apiGetTrackerSettings().catch(() => null),
+            ])
             if (resp) {
                 setProvider(resp.ai_provider || 'gemini')
                 setGeminiKey(resp.gemini_api_key || '')
@@ -72,10 +88,64 @@ const Settings = () => {
                 setGroqModel(resp.groq_model || 'qwen/qwen3.8-27b')
                 setCustomInstructions(resp.ai_custom_instructions || '')
             }
+            if (trackerResp) {
+                setTrackerUrl(trackerResp.tracker_url || 'https://tracker.vmcore.in')
+                setTrackerEmail(trackerResp.email || '')
+                setTrackerConnected(Boolean(trackerResp.connected))
+            }
         } catch (err) {
             console.error('Failed to load settings', err)
         } finally {
             setLoading(false)
+        }
+    }
+
+    const handleConnectTracker = async () => {
+        if (!trackerUrl || !trackerEmail || !trackerPassword) {
+            setTrackerStatus({ success: false, message: 'Please fill Tracker URL, Email, and Password.' })
+            return
+        }
+        try {
+            setConnectingTracker(true)
+            setTrackerStatus(null)
+            const res = await apiConnectTracker({
+                tracker_url: trackerUrl,
+                email: trackerEmail,
+                password: trackerPassword,
+            })
+            setTrackerConnected(true)
+            setTrackerPassword('')
+            setTrackerStatus({
+                success: true,
+                message: res?.message || 'Connected to Project Tracker successfully.',
+            })
+        } catch (err) {
+            setTrackerStatus({
+                success: false,
+                message: err?.response?.data?.message || 'Failed to connect to Project Tracker.',
+            })
+        } finally {
+            setConnectingTracker(false)
+        }
+    }
+
+    const handleSyncAllTracker = async () => {
+        try {
+            setSyncingTracker(true)
+            setTrackerStatus(null)
+            const res = await apiSyncAllTracker()
+            const errSuffix = res?.errors?.length ? ` (${res.errors.length} warning(s))` : ''
+            setTrackerStatus({
+                success: true,
+                message: (res?.message || 'Synced clients and projects.') + errSuffix,
+            })
+        } catch (err) {
+            setTrackerStatus({
+                success: false,
+                message: err?.response?.data?.message || 'Sync failed.',
+            })
+        } finally {
+            setSyncingTracker(false)
         }
     }
 
@@ -513,6 +583,118 @@ const Settings = () => {
                                 {saving ? 'Saving…' : 'Save All Preferences'}
                             </button>
                         </div>
+                    </section>
+
+                    {/* Project Tracker Integration (tracker.vmcore.in) */}
+                    <section className="card span-12" aria-labelledby="trackerTitle">
+                        <div className="card-head">
+                            <div>
+                                <div className="row gap-2" style={{ alignItems: 'center' }}>
+                                    <h2 className="card-title" id="trackerTitle">
+                                        Project Tracker Integration (tracker.vmcore.in)
+                                    </h2>
+                                    {trackerConnected && (
+                                        <span className="pill" style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#10B981' }}>
+                                            Connected
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="card-sub">
+                                    Auto-sync CRM clients &amp; projects to your external Task Tracker and manage Kanban boards, comments, @mentions, and attachments directly inside project details &amp; client portal.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="form-grid mt-4">
+                            <div className="field span-4">
+                                <label className="label">Tracker API Base URL</label>
+                                <input
+                                    type="url"
+                                    className="control"
+                                    value={trackerUrl}
+                                    onChange={(e) => setTrackerUrl(e.target.value)}
+                                    placeholder="https://tracker.vmcore.in"
+                                />
+                            </div>
+                            <div className="field span-4">
+                                <label className="label">Admin Email on Tracker</label>
+                                <input
+                                    type="email"
+                                    className="control"
+                                    value={trackerEmail}
+                                    onChange={(e) => setTrackerEmail(e.target.value)}
+                                    placeholder="admin@vmcore.in"
+                                />
+                            </div>
+                            <div className="field span-4">
+                                <label className="label">Admin Password</label>
+                                <div style={{ position: 'relative' }}>
+                                    <input
+                                        type={showTrackerPassword ? 'text' : 'password'}
+                                        className="control"
+                                        value={trackerPassword}
+                                        onChange={(e) => setTrackerPassword(e.target.value)}
+                                        placeholder={trackerConnected ? 'Enter password to reconnect' : 'Enter password'}
+                                        style={{ paddingRight: '2.5rem' }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowTrackerPassword(!showTrackerPassword)}
+                                        style={{
+                                            position: 'absolute',
+                                            right: '0.65rem',
+                                            top: '50%',
+                                            transform: 'translateY(-50%)',
+                                            background: 'none',
+                                            border: 'none',
+                                            color: 'var(--text-3)',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {showTrackerPassword ? <PiEyeSlashBold /> : <PiEyeBold />}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mt-4 row gap-3" style={{ flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                className="btn btn--primary btn--sm"
+                                disabled={connectingTracker}
+                                onClick={handleConnectTracker}
+                            >
+                                <PiLightningFill /> {connectingTracker ? 'Connecting…' : trackerConnected ? 'Reconnect & Save' : 'Connect Tracker'}
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn--sm"
+                                disabled={syncingTracker || !trackerConnected}
+                                onClick={handleSyncAllTracker}
+                            >
+                                {syncingTracker ? 'Syncing…' : 'Sync All Clients & Projects'}
+                            </button>
+                        </div>
+
+                        {trackerStatus && (
+                            <div
+                                style={{
+                                    marginTop: 'var(--s-3)',
+                                    padding: '0.65rem 0.85rem',
+                                    borderRadius: 'var(--r-xs, 6px)',
+                                    fontSize: '0.84rem',
+                                    backgroundColor: trackerStatus.success ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                                    color: trackerStatus.success ? '#10B981' : '#EF4444',
+                                    border: `1px solid ${trackerStatus.success ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.45rem',
+                                }}
+                            >
+                                {trackerStatus.success ? <PiCheckCircleFill /> : <PiXCircleFill />}
+                                <span>{trackerStatus.message}</span>
+                            </div>
+                        )}
                     </section>
                 </div>
             </form>

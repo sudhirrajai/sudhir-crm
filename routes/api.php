@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ServerController;
 use App\Http\Controllers\Api\TimeLogController;
+use App\Http\Controllers\Api\TrackerController;
 use Illuminate\Support\Facades\Route;
 
 // Public Auth routes (Register is disabled as requested)
@@ -101,6 +102,28 @@ Route::post('/client-portal/projects/{project}/tasks', [ClientPortalController::
 Route::put('/client-portal/projects/{project}/tasks/{taskId}', [ClientPortalController::class, 'updateProjectTask']);
 Route::delete('/client-portal/projects/{project}/tasks/{taskId}', [ClientPortalController::class, 'deleteProjectTask']);
 Route::get('/client-portal/invoices/{invoice}/pdf', [ClientPortalController::class, 'downloadInvoicePdf']);
+
+// Project Tracker Integration (tracker.vmcore.in)
+Route::get('/tracker/settings', [TrackerController::class, 'getSettings']);
+Route::post('/tracker/connect', [TrackerController::class, 'connect']);
+Route::post('/tracker/sync-all', [TrackerController::class, 'syncAll']);
+Route::get('/projects/{project}/tracker', [TrackerController::class, 'projectBoard']);
+Route::post('/projects/{project}/tracker/issues', [TrackerController::class, 'storeIssue']);
+Route::put('/projects/{project}/tracker/issues/{issueId}', [TrackerController::class, 'updateIssue']);
+Route::delete('/projects/{project}/tracker/issues/{issueId}', [TrackerController::class, 'destroyIssue']);
+Route::get('/tracker/issues/{issueId}/comments', [TrackerController::class, 'comments']);
+Route::post('/tracker/issues/{issueId}/comments', [TrackerController::class, 'storeComment']);
+Route::delete('/tracker/comments/{commentId}', [TrackerController::class, 'destroyComment']);
+Route::post('/tracker/upload', [TrackerController::class, 'upload']);
+
+// Client Portal Tracker Endpoints
+Route::get('/client-portal/projects/{project}/tracker', [ClientPortalController::class, 'trackerBoard']);
+Route::post('/client-portal/projects/{project}/tracker/issues', [ClientPortalController::class, 'storeTrackerIssue']);
+Route::put('/client-portal/projects/{project}/tracker/issues/{issueId}', [ClientPortalController::class, 'updateTrackerIssue']);
+Route::delete('/client-portal/projects/{project}/tracker/issues/{issueId}', [ClientPortalController::class, 'destroyTrackerIssue']);
+Route::get('/client-portal/tracker/issues/{issueId}/comments', [ClientPortalController::class, 'trackerComments']);
+Route::post('/client-portal/tracker/issues/{issueId}/comments', [ClientPortalController::class, 'storeTrackerComment']);
+Route::post('/client-portal/tracker/upload', [ClientPortalController::class, 'uploadTrackerAttachment']);
 
 // Protected user routes
 Route::middleware('auth:sanctum')->group(function () {

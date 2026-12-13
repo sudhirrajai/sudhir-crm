@@ -27,6 +27,7 @@ class Client extends Model
         'portal_password',
         'portal_token',
         'portal_last_login_at',
+        'tracker_user_id',
     ];
 
     protected $hidden = [

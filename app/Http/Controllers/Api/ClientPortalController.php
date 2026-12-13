@@ -10,6 +10,7 @@ use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\TrackerService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -387,5 +388,138 @@ class ClientPortalController extends Controller
             ->first();
 
         return $client;
+    }
+
+    public function trackerBoard(Request $request, Project $project): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        try {
+            $tracker = app(TrackerService::class);
+            if (!$tracker->isConfigured()) {
+                return response()->json(['configured' => false, 'boards' => [], 'issues' => [], 'members' => []]);
+            }
+            return response()->json($tracker->getProjectBoardData($project, $client));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function storeTrackerIssue(Request $request, Project $project): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'board_id' => 'nullable|string',
+            'type' => 'nullable|string',
+            'status' => 'nullable|string',
+            'priority' => 'nullable|string',
+            'assignee_id' => 'nullable|string',
+            'labels' => 'nullable|array',
+        ]);
+
+        try {
+            $issue = app(TrackerService::class)->createIssue($project, $validated, $client);
+            return response()->json($issue, 201);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function updateTrackerIssue(Request $request, Project $project, string $issueId): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
+            'description' => 'nullable|string',
+            'board_id' => 'nullable|string',
+            'type' => 'nullable|string',
+            'status' => 'nullable|string',
+            'priority' => 'nullable|string',
+            'assignee_id' => 'nullable|string',
+            'labels' => 'nullable|array',
+        ]);
+
+        try {
+            return response()->json(app(TrackerService::class)->updateIssue($project, $issueId, $validated, $client));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function destroyTrackerIssue(Request $request, Project $project, string $issueId): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        try {
+            return response()->json(app(TrackerService::class)->deleteIssue($project, $issueId, $client));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function trackerComments(Request $request, string $issueId): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        try {
+            return response()->json(app(TrackerService::class)->getComments($issueId));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function storeTrackerComment(Request $request, string $issueId): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $validated = $request->validate([
+            'content' => 'required|string',
+        ]);
+
+        try {
+            return response()->json(app(TrackerService::class)->addComment($issueId, $validated['content'], $client), 201);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function uploadTrackerAttachment(Request $request): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $request->validate([
+            'file' => 'required|file|max:51200',
+        ]);
+
+        try {
+            return response()->json(app(TrackerService::class)->uploadAttachment($request->file('file')));
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 }

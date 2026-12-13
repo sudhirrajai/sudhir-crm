@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Document;
 use App\Models\CrmFile;
+use App\Services\TrackerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -50,6 +51,13 @@ class ProjectController extends Controller
         $validated['tasks'] = $validated['tasks'] ?? [];
 
         $project = Project::create($validated);
+
+        try {
+            app(TrackerService::class)->syncProject($project);
+        } catch (\Throwable $e) {
+            // Non-blocking Tracker sync
+        }
+
         $project->load('client:id,name,company_name,currency_code');
         return response()->json($project, 201);
     }
@@ -126,6 +134,13 @@ class ProjectController extends Controller
         }
 
         $project->update($validated);
+
+        try {
+            app(TrackerService::class)->syncProject($project);
+        } catch (\Throwable $e) {
+            // Non-blocking Tracker sync
+        }
+
         $project->load('client:id,name,company_name,currency_code');
         return response()->json($project);
     }

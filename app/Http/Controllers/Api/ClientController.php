@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Services\TrackerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -75,6 +76,13 @@ class ClientController extends Controller
         }
 
         $client = Client::create($validated);
+
+        try {
+            app(TrackerService::class)->syncClient($client);
+        } catch (\Throwable $e) {
+            // Non-blocking Tracker sync
+        }
+
         return response()->json($client, 201);
     }
 
@@ -127,6 +135,13 @@ class ClientController extends Controller
         }
 
         $client->update($validated);
+
+        try {
+            app(TrackerService::class)->syncClient($client);
+        } catch (\Throwable $e) {
+            // Non-blocking Tracker sync
+        }
+
         return response()->json($client);
     }
 

@@ -514,3 +514,87 @@ export async function apiGenerateAiDocument(data) {
         data,
     })
 }
+
+// Project Tracker Integration (tracker.vmcore.in)
+export async function apiGetTrackerSettings() {
+    return ApiService.fetchDataWithAxios({
+        url: '/tracker/settings',
+        method: 'get',
+    })
+}
+
+export async function apiConnectTracker(data) {
+    return ApiService.fetchDataWithAxios({
+        url: '/tracker/connect',
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiSyncAllTracker() {
+    return ApiService.fetchDataWithAxios({
+        url: '/tracker/sync-all',
+        method: 'post',
+    })
+}
+
+export async function apiGetProjectTrackerBoard(projectId) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/tracker`,
+        method: 'get',
+    })
+}
+
+export async function apiCreateTrackerIssue(projectId, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/tracker/issues`,
+        method: 'post',
+        data,
+    })
+}
+
+export async function apiUpdateTrackerIssue(projectId, issueId, data) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/tracker/issues/${issueId}`,
+        method: 'put',
+        data,
+    })
+}
+
+export async function apiDeleteTrackerIssue(projectId, issueId) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/tracker/issues/${issueId}`,
+        method: 'delete',
+    })
+}
+
+export async function apiGetTrackerComments(issueId) {
+    return ApiService.fetchDataWithAxios({
+        url: `/tracker/issues/${issueId}/comments`,
+        method: 'get',
+    })
+}
+
+export async function apiAddTrackerComment(issueId, content) {
+    return ApiService.fetchDataWithAxios({
+        url: `/tracker/issues/${issueId}/comments`,
+        method: 'post',
+        data: { content },
+    })
+}
+
+export async function apiDeleteTrackerComment(commentId) {
+    return ApiService.fetchDataWithAxios({
+        url: `/tracker/comments/${commentId}`,
+        method: 'delete',
+    })
+}
+
+export async function apiUploadTrackerAttachment(formData) {
+    return ApiService.fetchDataWithAxios({
+        url: '/tracker/upload',
+        method: 'post',
+        data: formData,
+        headers: { 'Content-Type': 'multipart/form-data' },
+    })
+}

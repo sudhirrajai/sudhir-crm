@@ -26,6 +26,8 @@ class Project extends Model
         'progress',
         'tasks',
         'milestones',
+        'tracker_project_id',
+        'tracker_key',
     ];
 
     protected function casts(): array

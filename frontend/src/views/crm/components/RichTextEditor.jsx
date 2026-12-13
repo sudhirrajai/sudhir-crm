@@ -1,10 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
+import Image from '@tiptap/extension-image'
 
-const RichTextEditor = ({ value = '', onChange, placeholder = 'Write details…' }) => {
+const RichTextEditor = ({ value = '', onChange, onUploadImage, placeholder = 'Write details…' }) => {
+    const fileInputRef = useRef(null)
+    const [uploadingImg, setUploadingImg] = useState(false)
+
     const editor = useEditor({
         extensions: [
             StarterKit,
@@ -14,6 +18,13 @@ const RichTextEditor = ({ value = '', onChange, placeholder = 'Write details…'
                 HTMLAttributes: {
                     target: '_blank',
                     rel: 'noopener noreferrer',
+                },
+            }),
+            Image.configure({
+                inline: false,
+                allowBase64: true,
+                HTMLAttributes: {
+                    style: 'max-width: 100%; height: auto; border-radius: 6px; margin: 0.5rem 0;',
                 },
             }),
         ],
@@ -155,6 +166,48 @@ const RichTextEditor = ({ value = '', onChange, placeholder = 'Write details…'
                 >
                     Link
                 </button>
+                <button
+                    type="button"
+                    style={btnStyle(false)}
+                    disabled={uploadingImg}
+                    onClick={() => {
+                        if (onUploadImage) {
+                            fileInputRef.current?.click()
+                        } else {
+                            const url = window.prompt('Enter image URL:')
+                            if (url && url.trim()) {
+                                editor.chain().focus().setImage({ src: url.trim() }).run()
+                            }
+                        }
+                    }}
+                    title="Insert Image"
+                >
+                    {uploadingImg ? 'Uploading…' : '🖼 Image'}
+                </button>
+                {onUploadImage && (
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={async (e) => {
+                            const file = e.target.files?.[0]
+                            e.target.value = ''
+                            if (!file) return
+                            try {
+                                setUploadingImg(true)
+                                const url = await onUploadImage(file)
+                                if (url) {
+                                    editor.chain().focus().setImage({ src: url }).run()
+                                }
+                            } catch (err) {
+                                alert(err?.message || 'Failed to upload image')
+                            } finally {
+                                setUploadingImg(false)
+                            }
+                        }}
+                    />
+                )}
             </div>
             <EditorContent editor={editor} />
         </div>
