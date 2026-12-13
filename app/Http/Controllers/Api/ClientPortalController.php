@@ -9,6 +9,7 @@ use App\Models\CrmSetting;
 use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\Project;
+use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -84,7 +85,11 @@ class ClientPortalController extends Controller
         $projects = Project::where('client_id', $client->id)
             ->with(['timeLogs:id,project_id,invoice_id,task_description,log_date,duration_seconds,status,is_billable'])
             ->orderBy('updated_at', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($proj) use ($client) {
+                $proj->tasks = $this->filterClientTasks($proj->tasks ?? [], $client->id);
+                return $proj;
+            });
 
         $invoices = Invoice::where('client_id', $client->id)
             ->with(['items', 'project:id,name'])
@@ -113,6 +118,7 @@ class ClientPortalController extends Controller
         return response()->json([
             'client' => $client,
             'studio' => CrmSetting::get('profile_settings', []),
+            'owner_name' => $this->getOwnerName(),
             'stats' => [
                 'total_projects' => $projects->count(),
                 'active_projects' => $projects->whereIn('status', ['in_progress', 'review'])->count(),
@@ -140,7 +146,7 @@ class ClientPortalController extends Controller
         ]);
 
         $project->milestones = $project->milestones ?? [];
-        $project->tasks = $project->tasks ?? [];
+        $project->tasks = $this->filterClientTasks($project->tasks ?? [], $client->id);
 
         foreach ($project->invoices as $inv) {
             if (empty($inv->share_token)) {
@@ -175,8 +181,179 @@ class ClientPortalController extends Controller
         $data = $project->toArray();
         $data['documents'] = $documents;
         $data['files'] = $files;
+        $data['owner_name'] = $this->getOwnerName();
 
         return response()->json($data);
+    }
+
+    public function storeProjectTask(Request $request, Project $project): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:200',
+            'description' => 'nullable|string',
+            'category' => 'nullable|string|max:60',
+            'priority' => 'nullable|in:low,medium,high',
+            'status' => 'nullable|in:todo,in_progress,review,done',
+            'due_date' => 'nullable|date',
+        ]);
+
+        $status = $validated['status'] ?? 'todo';
+        $tasks = $project->tasks ?? [];
+        $newTask = [
+            'id' => 't_' . round(microtime(true) * 1000),
+            'title' => trim($validated['title']),
+            'description' => $validated['description'] ?? '',
+            'category' => !empty($validated['category']) ? trim($validated['category']) : 'Client Request',
+            'priority' => $validated['priority'] ?? 'medium',
+            'status' => $status,
+            'completed' => $status === 'done',
+            'assignee' => $this->getOwnerName(),
+            'due_date' => $validated['due_date'] ?? null,
+            'created_by' => 'client',
+            'created_by_client_id' => $client->id,
+        ];
+
+        $tasks[] = $newTask;
+        $progress = $this->recalculateProgress($tasks);
+
+        $project->update([
+            'tasks' => $tasks,
+            'progress' => $progress,
+        ]);
+
+        return response()->json([
+            'task' => $newTask,
+            'tasks' => $this->filterClientTasks($tasks, $client->id),
+            'progress' => $progress,
+        ], 201);
+    }
+
+    public function updateProjectTask(Request $request, Project $project, string $taskId): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:200',
+            'description' => 'nullable|string',
+            'category' => 'nullable|string|max:60',
+            'priority' => 'nullable|in:low,medium,high',
+            'status' => 'nullable|in:todo,in_progress,review,done',
+            'due_date' => 'nullable|date',
+        ]);
+
+        $tasks = $project->tasks ?? [];
+        $found = false;
+        $updatedTask = null;
+
+        foreach ($tasks as $idx => $t) {
+            if ((string) ($t['id'] ?? '') === $taskId) {
+                if (($t['created_by'] ?? null) !== 'client' || (int) ($t['created_by_client_id'] ?? 0) !== (int) $client->id) {
+                    return response()->json(['message' => 'Forbidden'], 403);
+                }
+                $found = true;
+                $nextStatus = $validated['status'] ?? ($t['status'] ?? (($t['completed'] ?? false) ? 'done' : 'todo'));
+                $tasks[$idx] = array_merge($t, [
+                    'title' => isset($validated['title']) ? trim($validated['title']) : ($t['title'] ?? ''),
+                    'description' => array_key_exists('description', $validated) ? ($validated['description'] ?? '') : ($t['description'] ?? ''),
+                    'category' => array_key_exists('category', $validated) ? (trim($validated['category'] ?? '') ?: 'Client Request') : ($t['category'] ?? 'Client Request'),
+                    'priority' => $validated['priority'] ?? ($t['priority'] ?? 'medium'),
+                    'status' => $nextStatus,
+                    'completed' => $nextStatus === 'done',
+                    'due_date' => array_key_exists('due_date', $validated) ? $validated['due_date'] : ($t['due_date'] ?? null),
+                ]);
+                $updatedTask = $tasks[$idx];
+                break;
+            }
+        }
+
+        if (!$found) {
+            return response()->json(['message' => 'Task not found'], 404);
+        }
+
+        $progress = $this->recalculateProgress($tasks);
+        $project->update([
+            'tasks' => $tasks,
+            'progress' => $progress,
+        ]);
+
+        return response()->json([
+            'task' => $updatedTask,
+            'tasks' => $this->filterClientTasks($tasks, $client->id),
+            'progress' => $progress,
+        ]);
+    }
+
+    public function deleteProjectTask(Request $request, Project $project, string $taskId): JsonResponse
+    {
+        $client = $this->resolveClient($request);
+        if (!$client || (int) $project->client_id !== (int) $client->id) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        $tasks = $project->tasks ?? [];
+        $found = false;
+        $remaining = [];
+
+        foreach ($tasks as $t) {
+            if ((string) ($t['id'] ?? '') === $taskId) {
+                if (($t['created_by'] ?? null) !== 'client' || (int) ($t['created_by_client_id'] ?? 0) !== (int) $client->id) {
+                    return response()->json(['message' => 'Forbidden'], 403);
+                }
+                $found = true;
+                continue;
+            }
+            $remaining[] = $t;
+        }
+
+        if (!$found) {
+            return response()->json(['message' => 'Task not found'], 404);
+        }
+
+        $progress = $this->recalculateProgress($remaining);
+        $project->update([
+            'tasks' => $remaining,
+            'progress' => $progress,
+        ]);
+
+        return response()->json([
+            'tasks' => $this->filterClientTasks($remaining, $client->id),
+            'progress' => $progress,
+        ]);
+    }
+
+    private function filterClientTasks(array $tasks, int $clientId): array
+    {
+        return array_values(array_filter($tasks, function ($t) use ($clientId) {
+            return ($t['created_by'] ?? null) === 'client'
+                && (int) ($t['created_by_client_id'] ?? 0) === $clientId;
+        }));
+    }
+
+    private function recalculateProgress(array $tasks): int
+    {
+        $total = count($tasks);
+        if ($total === 0) {
+            return 0;
+        }
+        $done = count(array_filter($tasks, fn ($t) => !empty($t['completed'])));
+        return (int) round(($done / $total) * 100);
+    }
+
+    private function getOwnerName(): string
+    {
+        $user = User::first();
+        if ($user && !empty($user->name)) {
+            return $user->name;
+        }
+        return CrmSetting::get('profile_studio_name', 'SR Digital Labs') ?: 'SR Digital Labs';
     }
 
     public function downloadInvoicePdf(Request $request, Invoice $invoice)

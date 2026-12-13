@@ -97,6 +97,9 @@ Route::post('/client-portal/login', [ClientPortalController::class, 'login']);
 Route::post('/client-portal/logout', [ClientPortalController::class, 'logout']);
 Route::get('/client-portal/dashboard', [ClientPortalController::class, 'dashboard']);
 Route::get('/client-portal/projects/{project}', [ClientPortalController::class, 'showProject']);
+Route::post('/client-portal/projects/{project}/tasks', [ClientPortalController::class, 'storeProjectTask']);
+Route::put('/client-portal/projects/{project}/tasks/{taskId}', [ClientPortalController::class, 'updateProjectTask']);
+Route::delete('/client-portal/projects/{project}/tasks/{taskId}', [ClientPortalController::class, 'deleteProjectTask']);
 Route::get('/client-portal/invoices/{invoice}/pdf', [ClientPortalController::class, 'downloadInvoicePdf']);
 
 // Protected user routes

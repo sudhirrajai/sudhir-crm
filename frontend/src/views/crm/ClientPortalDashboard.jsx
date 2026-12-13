@@ -1,10 +1,30 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import PicaSprite from '@/components/pica/PicaSprite'
+import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
+import RichTextEditor from './components/RichTextEditor'
 import { PiEyeBold } from 'react-icons/pi'
 
 const PORTAL_TOKEN_KEY = 'client_portal_token'
+
+const TASK_COLUMNS = [
+    { key: 'todo', title: 'To Do', markClass: 'c-soft' },
+    { key: 'in_progress', title: 'In Progress', markClass: 'c-blue' },
+    { key: 'review', title: 'In Review', markClass: 'c-pink' },
+    { key: 'done', title: 'Done', markClass: 'c-yellow' },
+]
+
+const PRIORITY_CLASSES = {
+    high: 'is-high',
+    medium: 'is-med',
+    low: '',
+}
+
+const getTaskStatus = (task) => {
+    if (task?.status && TASK_COLUMNS.some((c) => c.key === task.status)) return task.status
+    return task?.completed ? 'done' : 'todo'
+}
 
 const formatDurationShort = (secs) => {
     const s = Math.max(0, Math.floor(secs || 0))
@@ -25,6 +45,21 @@ const ClientPortalDashboard = () => {
     const [projectDetail, setProjectDetail] = useState(null)
     const [loadingProject, setLoadingProject] = useState(false)
     const [viewerFile, setViewerFile] = useState(null)
+
+    // Client Tasks Kanban & Modal
+    const [taskViewMode, setTaskViewMode] = useState('kanban')
+    const [draggedTaskId, setDraggedTaskId] = useState(null)
+    const [taskModalOpen, setTaskModalOpen] = useState(false)
+    const [editingTask, setEditingTask] = useState(null)
+    const [taskSaving, setTaskSaving] = useState(false)
+    const [taskForm, setTaskForm] = useState({
+        title: '',
+        description: '',
+        category: 'Client Request',
+        priority: 'medium',
+        status: 'todo',
+        due_date: '',
+    })
 
     const token = localStorage.getItem(PORTAL_TOKEN_KEY)
 
@@ -105,6 +140,130 @@ const ClientPortalDashboard = () => {
             console.error(err)
         } finally {
             setLoadingProject(false)
+        }
+    }
+
+    const ownerName = projectDetail?.owner_name || data?.owner_name || data?.studio?.business_name || 'Sudhir Rajai'
+
+    const handleOpenCreateTask = (defaultStatus = 'todo') => {
+        const statusKey = typeof defaultStatus === 'string' ? defaultStatus : 'todo'
+        setEditingTask(null)
+        setTaskForm({
+            title: '',
+            description: '',
+            category: 'Client Request',
+            priority: 'medium',
+            status: statusKey,
+            due_date: '',
+        })
+        setTaskModalOpen(true)
+    }
+
+    const handleOpenEditTask = (task) => {
+        setEditingTask(task)
+        setTaskForm({
+            title: task.title || '',
+            description: task.description || '',
+            category: task.category || 'Client Request',
+            priority: task.priority || 'medium',
+            status: getTaskStatus(task),
+            due_date: task.due_date || '',
+        })
+        setTaskModalOpen(true)
+    }
+
+    const handleSaveClientTask = async (e) => {
+        e.preventDefault()
+        const targetProj = projectDetail || selectedProject
+        if (!targetProj || !taskForm.title.trim()) return
+
+        setTaskSaving(true)
+        try {
+            const url = editingTask
+                ? `/api/client-portal/projects/${targetProj.id}/tasks/${editingTask.id}`
+                : `/api/client-portal/projects/${targetProj.id}/tasks`
+            const res = await fetch(url, {
+                method: editingTask ? 'PUT' : 'POST',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({
+                    title: taskForm.title.trim(),
+                    description: taskForm.description || '',
+                    category: taskForm.category.trim() || 'Client Request',
+                    priority: taskForm.priority,
+                    status: taskForm.status || 'todo',
+                    due_date: taskForm.due_date || null,
+                }),
+            })
+            const json = await res.json()
+            if (!res.ok) {
+                alert(json?.message || 'Failed to save task')
+                return
+            }
+            setProjectDetail((prev) => (prev ? { ...prev, tasks: json.tasks, progress: json.progress } : prev))
+            setTaskModalOpen(false)
+            setEditingTask(null)
+        } catch (err) {
+            alert('Unable to save task. Please try again.')
+        } finally {
+            setTaskSaving(false)
+        }
+    }
+
+    const handleMoveClientTask = async (taskId, targetStatus) => {
+        const targetProj = projectDetail || selectedProject
+        if (!targetProj) return
+        const currentTasks = targetProj.tasks || []
+        const targetTask = currentTasks.find((t) => String(t.id) === String(taskId))
+        if (!targetTask || getTaskStatus(targetTask) === targetStatus) return
+
+        // Optimistic update
+        const optimistic = currentTasks.map((t) =>
+            String(t.id) === String(taskId)
+                ? { ...t, status: targetStatus, completed: targetStatus === 'done' }
+                : t
+        )
+        setProjectDetail((prev) => (prev ? { ...prev, tasks: optimistic } : prev))
+
+        try {
+            const res = await fetch(`/api/client-portal/projects/${targetProj.id}/tasks/${taskId}`, {
+                method: 'PUT',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ status: targetStatus }),
+            })
+            if (res.ok) {
+                const json = await res.json()
+                setProjectDetail((prev) => (prev ? { ...prev, tasks: json.tasks, progress: json.progress } : prev))
+            }
+        } catch (err) {
+            console.error('Failed to move task', err)
+        }
+    }
+
+    const handleDeleteClientTask = async (taskId) => {
+        const targetProj = projectDetail || selectedProject
+        if (!targetProj || !window.confirm('Delete this task?')) return
+        try {
+            const res = await fetch(`/api/client-portal/projects/${targetProj.id}/tasks/${taskId}`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/json',
+                },
+            })
+            if (res.ok) {
+                const json = await res.json()
+                setProjectDetail((prev) => (prev ? { ...prev, tasks: json.tasks, progress: json.progress } : prev))
+            }
+        } catch (err) {
+            alert('Failed to delete task')
         }
     }
 
@@ -595,68 +754,234 @@ const ClientPortalDashboard = () => {
                                             </div>
                                         ) : (
                                             <>
-                                                {/* Milestones & Tasks Grid (only render non-empty cards) */}
-                                                {(pMilestones.length > 0 || pTasks.length > 0) && (
-                                                    <div className="grid mb-6">
-                                                        {pMilestones.length > 0 && (
-                                                            <section className={`card ${pTasks.length > 0 ? 'span-6 xl-12' : 'span-12'}`}>
-                                                                <div className="card-head">
-                                                                    <div>
-                                                                        <h2 className="card-title">Milestones</h2>
-                                                                        <p className="card-sub">Key deliverables and target dates</p>
-                                                                    </div>
-                                                                </div>
-                                                                <ul className="list">
-                                                                    {pMilestones.map((m) => (
-                                                                        <li key={m.id} className="row between">
-                                                                            <div>
-                                                                                <strong className="d-block">{m.title}</strong>
-                                                                                {m.target_date && <span className="meta">Target: {m.target_date}</span>}
-                                                                            </div>
-                                                                            <span className={`status ${m.status === 'reached' ? 'is-good' : m.status === 'in_progress' ? 'is-wait' : 'is-open'}`}>
-                                                                                {(m.status || 'pending').replace('_', ' ')}
-                                                                            </span>
-                                                                        </li>
-                                                                    ))}
-                                                                </ul>
-                                                            </section>
-                                                        )}
-
-                                                        {pTasks.length > 0 && (
-                                                            <section className={`card ${pMilestones.length > 0 ? 'span-6 xl-12' : 'span-12'}`}>
-                                                                <div className="card-head">
-                                                                    <div>
-                                                                        <h2 className="card-title">Tasks</h2>
-                                                                        <p className="card-sub">Implementation checklist &amp; status</p>
-                                                                    </div>
-                                                                </div>
-                                                                <ul className="list">
-                                                                    {pTasks.map((t) => (
-                                                                        <li key={t.id} className="row between">
-                                                                            <div>
-                                                                                <strong className="d-block" style={{ textDecoration: t.completed ? 'line-through' : 'none' }}>
-                                                                                    {t.title}
-                                                                                </strong>
-                                                                                <span className="meta">
-                                                                                    {t.category || 'Task'}{t.due_date ? ` · Due ${t.due_date}` : ''}
-                                                                                </span>
-                                                                                {t.description && (
-                                                                                    <div
-                                                                                        className="t-xs t-2 mt-1"
-                                                                                        style={{ lineHeight: 1.45 }}
-                                                                                        dangerouslySetInnerHTML={{ __html: t.description }}
-                                                                                    />
-                                                                                )}
-                                                                            </div>
-                                                                            <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
-                                                                                {t.completed ? 'Done' : 'Open'}
-                                                                            </span>
-                                                                        </li>
-                                                                    ))}
-                                                                </ul>
-                                                            </section>
-                                                        )}
+                                                {/* Client Tasks Kanban Board (only shows tasks added by this client) */}
+                                                <section className="card mb-6" aria-labelledby="clientTasksTitle">
+                                                    <div className="card-head">
+                                                        <div>
+                                                            <h2 className="card-title" id="clientTasksTitle">Your Tasks &amp; Requests</h2>
+                                                            <p className="card-sub">
+                                                                Add tasks assigned to {ownerName} · Only tasks you added are shown here
+                                                            </p>
+                                                        </div>
+                                                        <div className="row gap-2 no-print" style={{ flexWrap: 'wrap' }}>
+                                                            <div className="chips" role="group" aria-label="Task view mode">
+                                                                <button
+                                                                    type="button"
+                                                                    className="chip"
+                                                                    aria-pressed={taskViewMode === 'kanban'}
+                                                                    onClick={() => setTaskViewMode('kanban')}
+                                                                >
+                                                                    Kanban
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="chip"
+                                                                    aria-pressed={taskViewMode === 'list'}
+                                                                    onClick={() => setTaskViewMode('list')}
+                                                                >
+                                                                    List
+                                                                </button>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn--sm btn--primary"
+                                                                onClick={() => handleOpenCreateTask('todo')}
+                                                            >
+                                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-plus" /></svg>
+                                                                Add Task
+                                                            </button>
+                                                        </div>
                                                     </div>
+
+                                                    {taskViewMode === 'kanban' ? (
+                                                        <div className="board">
+                                                            {TASK_COLUMNS.map((col) => {
+                                                                const colTasks = pTasks.filter((t) => getTaskStatus(t) === col.key)
+                                                                return (
+                                                                    <section
+                                                                        key={col.key}
+                                                                        className="lane"
+                                                                        data-lane={col.key}
+                                                                        onDragOver={(e) => {
+                                                                            e.preventDefault()
+                                                                            e.currentTarget.classList.add('is-over')
+                                                                        }}
+                                                                        onDragLeave={(e) => {
+                                                                            e.currentTarget.classList.remove('is-over')
+                                                                        }}
+                                                                        onDrop={(e) => {
+                                                                            e.preventDefault()
+                                                                            e.currentTarget.classList.remove('is-over')
+                                                                            const tid = e.dataTransfer.getData('text/plain') || draggedTaskId
+                                                                            if (tid) handleMoveClientTask(tid, col.key)
+                                                                            setDraggedTaskId(null)
+                                                                        }}
+                                                                    >
+                                                                        <h3 className="lane-head">
+                                                                            <span className={`mark ${col.markClass}`} />
+                                                                            {col.title}
+                                                                            <span className="nav-count">{colTasks.length}</span>
+                                                                            <button
+                                                                                type="button"
+                                                                                className="icon-btn icon-btn--sm no-print"
+                                                                                style={{ marginLeft: 'auto' }}
+                                                                                title={`Add task to ${col.title}`}
+                                                                                onClick={() => handleOpenCreateTask(col.key)}
+                                                                            >
+                                                                                <svg className="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+                                                                            </button>
+                                                                        </h3>
+
+                                                                        {colTasks.length === 0 ? (
+                                                                            <div
+                                                                                style={{
+                                                                                    border: '2px dashed var(--surface-3)',
+                                                                                    borderRadius: 'var(--r-md)',
+                                                                                    padding: 'var(--s-5) var(--s-2)',
+                                                                                    textAlign: 'center',
+                                                                                    color: 'var(--text-3)',
+                                                                                    fontSize: 'var(--t-xs)',
+                                                                                }}
+                                                                            >
+                                                                                No tasks in {col.title}
+                                                                            </div>
+                                                                        ) : (
+                                                                            colTasks.map((t) => (
+                                                                                <article
+                                                                                    key={t.id}
+                                                                                    className="ticket"
+                                                                                    draggable
+                                                                                    onDragStart={(e) => {
+                                                                                        setDraggedTaskId(t.id)
+                                                                                        e.dataTransfer.setData('text/plain', String(t.id))
+                                                                                    }}
+                                                                                    onDragEnd={() => setDraggedTaskId(null)}
+                                                                                >
+                                                                                    <div className="tag-list">
+                                                                                        <span className={`prio ${PRIORITY_CLASSES[t.priority] || ''}`}>
+                                                                                            {t.priority || 'medium'}
+                                                                                        </span>
+                                                                                        {t.category && <span className="badge">{t.category}</span>}
+                                                                                        {t.due_date && <span className="badge">{t.due_date}</span>}
+                                                                                    </div>
+
+                                                                                    <strong style={{ textDecoration: col.key === 'done' ? 'line-through' : 'none' }}>
+                                                                                        {t.title}
+                                                                                    </strong>
+
+                                                                                    {t.description && (
+                                                                                        <div
+                                                                                            className="t-xs t-2"
+                                                                                            style={{ lineHeight: 1.45, maxHeight: '4.5rem', overflow: 'hidden' }}
+                                                                                            dangerouslySetInnerHTML={{ __html: t.description }}
+                                                                                        />
+                                                                                    )}
+
+                                                                                    <div className="row between mt-1">
+                                                                                        <span className="t-xs t-3">Assignee: {t.assignee || ownerName}</span>
+                                                                                        <div className="row gap-1 no-print">
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                className="icon-btn icon-btn--sm"
+                                                                                                title="Edit task"
+                                                                                                onClick={() => handleOpenEditTask(t)}
+                                                                                            >
+                                                                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit" /></svg>
+                                                                                            </button>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                className="icon-btn icon-btn--sm"
+                                                                                                title="Delete task"
+                                                                                                onClick={() => handleDeleteClientTask(t.id)}
+                                                                                            >
+                                                                                                <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                                                                            </button>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </article>
+                                                                            ))
+                                                                        )}
+                                                                    </section>
+                                                                )
+                                                            })}
+                                                        </div>
+                                                    ) : pTasks.length === 0 ? (
+                                                        <div style={{ padding: 'var(--s-5)', textAlign: 'center' }}>
+                                                            <p className="t-sm t-3">You haven&apos;t added any tasks yet.</p>
+                                                            <button type="button" className="btn btn--sm mt-2 no-print" onClick={() => handleOpenCreateTask('todo')}>
+                                                                + Add First Task
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <ul className="list">
+                                                            {pTasks.map((t) => (
+                                                                <li key={t.id} className="row between" style={{ gap: 'var(--s-3)' }}>
+                                                                    <div>
+                                                                        <strong className="d-block" style={{ textDecoration: t.completed ? 'line-through' : 'none' }}>
+                                                                            {t.title}
+                                                                        </strong>
+                                                                        <span className="meta">
+                                                                            {t.category || 'Client Request'} · Assigned to {t.assignee || ownerName}
+                                                                            {t.due_date ? ` · Due ${t.due_date}` : ''}
+                                                                        </span>
+                                                                        {t.description && (
+                                                                            <div
+                                                                                className="t-xs t-2 mt-1"
+                                                                                style={{ lineHeight: 1.45 }}
+                                                                                dangerouslySetInnerHTML={{ __html: t.description }}
+                                                                            />
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="row gap-1 no-print">
+                                                                        <span className={`status ${t.completed ? 'is-good' : 'is-open'}`}>
+                                                                            {(getTaskStatus(t)).replace('_', ' ')}
+                                                                        </span>
+                                                                        <button
+                                                                            type="button"
+                                                                            className="icon-btn icon-btn--sm"
+                                                                            title="Edit task"
+                                                                            onClick={() => handleOpenEditTask(t)}
+                                                                        >
+                                                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-edit" /></svg>
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            className="icon-btn icon-btn--sm"
+                                                                            title="Delete task"
+                                                                            onClick={() => handleDeleteClientTask(t.id)}
+                                                                        >
+                                                                            <svg className="icon icon--sm" aria-hidden="true"><use href="#i-trash" /></svg>
+                                                                        </button>
+                                                                    </div>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    )}
+                                                </section>
+
+                                                {/* Milestones (only render if milestones exist) */}
+                                                {pMilestones.length > 0 && (
+                                                    <section className="card mb-6">
+                                                        <div className="card-head">
+                                                            <div>
+                                                                <h2 className="card-title">Milestones</h2>
+                                                                <p className="card-sub">Key deliverables and target dates</p>
+                                                            </div>
+                                                        </div>
+                                                        <ul className="list">
+                                                            {pMilestones.map((m) => (
+                                                                <li key={m.id} className="row between">
+                                                                    <div>
+                                                                        <strong className="d-block">{m.title}</strong>
+                                                                        {m.target_date && <span className="meta">Target: {m.target_date}</span>}
+                                                                    </div>
+                                                                    <span className={`status ${m.status === 'reached' ? 'is-good' : m.status === 'in_progress' ? 'is-wait' : 'is-open'}`}>
+                                                                        {(m.status || 'pending').replace('_', ' ')}
+                                                                    </span>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </section>
                                                 )}
 
                                                 {/* Documents & Files Grid (only render non-empty cards) */}
@@ -907,6 +1232,122 @@ const ClientPortalDashboard = () => {
                     </footer>
                 </div>
             </div>
+
+            {/* Add / Edit Client Task Modal */}
+            {taskModalOpen && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'var(--scrim)',
+                        zIndex: 100,
+                        display: 'grid',
+                        placeItems: 'center',
+                        padding: 'var(--s-4)',
+                    }}
+                    onClick={() => setTaskModalOpen(false)}
+                >
+                    <div
+                        className="modal"
+                        style={{ display: 'block', margin: 0, width: 'min(38rem, 100%)', maxHeight: '90vh', overflowY: 'auto' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <form onSubmit={handleSaveClientTask}>
+                            <div className="modal-head">
+                                <div>
+                                    <h2>{editingTask ? 'Edit Task' : 'Add Task'}</h2>
+                                    <p>Submit a task or change request for {ownerName}.</p>
+                                </div>
+                                <button type="button" className="icon-btn icon-btn--sm" onClick={() => setTaskModalOpen(false)}>
+                                    <svg className="icon" aria-hidden="true"><use href="#i-x" /></svg>
+                                </button>
+                            </div>
+                            <div className="modal-body stack gap-4">
+                                <div className="field">
+                                    <label className="label">Task Title *</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        className="control"
+                                        placeholder="e.g. Update homepage banner copy"
+                                        value={taskForm.title}
+                                        onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="field">
+                                    <label className="label">Task Description (Optional)</label>
+                                    <RichTextEditor
+                                        value={taskForm.description}
+                                        onChange={(html) => setTaskForm((prev) => ({ ...prev, description: html }))}
+                                        placeholder="Add details, links, or instructions…"
+                                    />
+                                </div>
+                                <div className="row gap-3">
+                                    <div className="field grow">
+                                        <label className="label">Category</label>
+                                        <input
+                                            type="text"
+                                            className="control"
+                                            value={taskForm.category}
+                                            onChange={(e) => setTaskForm({ ...taskForm, category: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field grow">
+                                        <label className="label">Target Date</label>
+                                        <input
+                                            type="date"
+                                            className="control"
+                                            value={taskForm.due_date || ''}
+                                            onChange={(e) => setTaskForm({ ...taskForm, due_date: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="row gap-3">
+                                    <div className="field grow">
+                                        <label className="label">Status</label>
+                                        <PicaSelect
+                                            value={taskForm.status || 'todo'}
+                                            onChange={(e) => setTaskForm({ ...taskForm, status: e.target.value })}
+                                            options={TASK_COLUMNS.map((c) => ({ value: c.key, label: c.title }))}
+                                        />
+                                    </div>
+                                    <div className="field grow">
+                                        <label className="label">Priority</label>
+                                        <PicaSelect
+                                            value={taskForm.priority}
+                                            onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
+                                            options={[
+                                                { value: 'low', label: 'Low' },
+                                                { value: 'medium', label: 'Medium' },
+                                                { value: 'high', label: 'High' },
+                                            ]}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="field">
+                                    <label className="label">Assignee</label>
+                                    <input
+                                        type="text"
+                                        className="control"
+                                        value={ownerName}
+                                        readOnly
+                                        style={{ opacity: 0.85, cursor: 'not-allowed' }}
+                                    />
+                                </div>
+                            </div>
+                            <div className="modal-foot">
+                                <button type="button" className="btn" onClick={() => setTaskModalOpen(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={taskSaving}>
+                                    {taskSaving ? 'Saving…' : editingTask ? 'Save Changes' : 'Add Task'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             <NativeFileViewer file={viewerFile} onClose={() => setViewerFile(null)} />
         </>

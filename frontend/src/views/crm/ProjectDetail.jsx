@@ -1061,6 +1061,9 @@ const ProjectDetail = () => {
                                                     onDragEnd={() => setDraggedTaskId(null)}
                                                 >
                                                     <div className="tag-list">
+                                                        {task.created_by === 'client' && (
+                                                            <span className="badge badge--yellow">Client Request</span>
+                                                        )}
                                                         <span className={`prio ${PRIORITY_CLASSES[task.priority] || ''}`}>
                                                             {task.priority || 'medium'}
                                                         </span>
