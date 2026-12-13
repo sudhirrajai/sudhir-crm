@@ -66,15 +66,25 @@ class TrackerService
             ]);
 
         if (!$loginRes->successful()) {
-            $msg = $loginRes->json('message') ?: 'Login failed (HTTP ' . $loginRes->status() . ')';
+            $msg = $loginRes->json('error.message') ?: $loginRes->json('message') ?: 'Login failed (HTTP ' . $loginRes->status() . ')';
             throw new \RuntimeException($msg);
         }
 
-        $token = $loginRes->json('token') ?: $loginRes->json('access_token');
-        $user = $loginRes->json('user') ?: [];
+        $token = $loginRes->json('session.access_token')
+            ?: $loginRes->json('token')
+            ?: $loginRes->json('access_token');
+        $user = $loginRes->json('user') ?: $loginRes->json('session.user') ?: [];
 
         if (empty($token)) {
             throw new \RuntimeException('Tracker login did not return an API token.');
+        }
+
+        $meRes = Http::timeout(15)
+            ->withToken($token)
+            ->withHeaders(['Accept' => 'application/json'])
+            ->get("{$baseUrl}/api/auth/me");
+        if ($meRes->successful() && is_array($meRes->json())) {
+            $user = array_merge($user, $meRes->json());
         }
 
         $wsRes = Http::timeout(20)

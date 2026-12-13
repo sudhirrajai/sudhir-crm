@@ -90,7 +90,7 @@ const Settings = () => {
             }
             if (trackerResp) {
                 setTrackerUrl(trackerResp.tracker_url || 'https://tracker.vmcore.in')
-                setTrackerEmail(trackerResp.email || '')
+                setTrackerEmail(trackerResp.tracker_email || trackerResp.email || '')
                 setTrackerConnected(Boolean(trackerResp.connected))
             }
         } catch (err) {
