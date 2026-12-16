@@ -92,6 +92,9 @@ const SharedWarranty = () => {
         if (w.overall_status === 'active') {
             return { label: 'Warranty Active', bg: 'rgba(16, 185, 129, 0.14)', color: '#10B981' }
         }
+        if (w.overall_status === 'scheduled') {
+            return { label: `Scheduled (Starts ${formatDate(w.base_start_date)})`, bg: 'rgba(59, 130, 246, 0.14)', color: '#3B82F6' }
+        }
         if (w.overall_status === 'hosting_required') {
             return { label: 'Hosting Plan Required for Code Warranty', bg: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B' }
         }
@@ -166,11 +169,19 @@ const SharedWarranty = () => {
                             <span
                                 className="pill"
                                 style={{
-                                    background: w.base_active ? 'rgba(16, 185, 129, 0.14)' : 'var(--surface-3)',
-                                    color: w.base_active ? '#10B981' : 'var(--text-2)',
+                                    background: w.base_active
+                                        ? 'rgba(16, 185, 129, 0.14)'
+                                        : w.overall_status === 'scheduled'
+                                          ? 'rgba(59, 130, 246, 0.14)'
+                                          : 'var(--surface-3)',
+                                    color: w.base_active
+                                        ? '#10B981'
+                                        : w.overall_status === 'scheduled'
+                                          ? '#3B82F6'
+                                          : 'var(--text-2)',
                                 }}
                             >
-                                {w.base_active ? 'Active' : w.base_end_date ? 'Ended' : 'Not Set'}
+                                {w.base_active ? 'Active' : w.overall_status === 'scheduled' ? 'Scheduled' : w.base_end_date ? 'Ended' : 'Not Set'}
                             </span>
                         </div>
 

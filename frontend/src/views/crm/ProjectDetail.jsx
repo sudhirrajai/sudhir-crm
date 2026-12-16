@@ -974,19 +974,23 @@ const ProjectDetail = () => {
                     const statusLabel =
                         w.overall_status === 'active'
                             ? 'Warranty Active'
-                            : w.overall_status === 'hosting_required'
-                              ? 'Hosting Required for Code Warranty'
-                              : w.overall_status === 'expired'
-                                ? 'Warranty Expired'
-                                : 'Not Configured'
+                            : w.overall_status === 'scheduled'
+                              ? `Scheduled (Starts ${w.base_start_date || ''})`
+                              : w.overall_status === 'hosting_required'
+                                ? 'Hosting Required for Code Warranty'
+                                : w.overall_status === 'expired'
+                                  ? 'Warranty Expired'
+                                  : 'Not Configured'
                     const statusColors =
                         w.overall_status === 'active'
                             ? { bg: 'rgba(16, 185, 129, 0.14)', color: '#10B981' }
-                            : w.overall_status === 'hosting_required'
-                              ? { bg: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B' }
-                              : w.overall_status === 'expired'
-                                ? { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' }
-                                : { bg: 'var(--surface-3)', color: 'var(--text-2)' }
+                            : w.overall_status === 'scheduled'
+                              ? { bg: 'rgba(59, 130, 246, 0.14)', color: '#3B82F6' }
+                              : w.overall_status === 'hosting_required'
+                                ? { bg: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B' }
+                                : w.overall_status === 'expired'
+                                  ? { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' }
+                                  : { bg: 'var(--surface-3)', color: 'var(--text-2)' }
                     return (
                         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                             <div className="row gap-3" style={{ alignItems: 'center', flexWrap: 'wrap' }}>

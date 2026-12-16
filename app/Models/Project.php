@@ -100,9 +100,13 @@ class Project extends Model
 
         $baseConfigured = $baseStart !== null || $baseEnd !== null;
         $baseActive = false;
+        $baseScheduled = false;
+        $baseExpired = false;
         $baseDaysLeft = null;
 
         if ($baseConfigured) {
+            $baseScheduled = $baseStart !== null && $today->lt($baseStart);
+            $baseExpired = $baseEnd !== null && $today->gt($baseEnd);
             $afterStart = !$baseStart || $today->gte($baseStart);
             $beforeEnd = !$baseEnd || $today->lte($baseEnd);
             $baseActive = $afterStart && $beforeEnd;
@@ -165,7 +169,9 @@ class Project extends Model
         $overallStatus = 'not_configured';
         if ($isCovered) {
             $overallStatus = 'active';
-        } elseif ($hostingEnabled && $hostingStatus === 'requires_hosting' && !$baseConfigured) {
+        } elseif ($baseScheduled || $hostingStatus === 'scheduled') {
+            $overallStatus = 'scheduled';
+        } elseif ($hostingEnabled && $hostingStatus === 'requires_hosting' && !$baseExpired) {
             $overallStatus = 'hosting_required';
         } elseif ($baseConfigured || $hostingEnabled) {
             $overallStatus = 'expired';

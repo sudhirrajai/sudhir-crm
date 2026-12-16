@@ -762,21 +762,27 @@ const ClientPortalDashboard = () => {
                                                             style={{
                                                                 background: p.warranty_summary.overall_status === 'active'
                                                                     ? 'rgba(16, 185, 129, 0.14)'
-                                                                    : p.warranty_summary.overall_status === 'hosting_required'
-                                                                      ? 'rgba(245, 158, 11, 0.15)'
-                                                                      : 'rgba(239, 68, 68, 0.14)',
+                                                                    : p.warranty_summary.overall_status === 'scheduled'
+                                                                      ? 'rgba(59, 130, 246, 0.14)'
+                                                                      : p.warranty_summary.overall_status === 'hosting_required'
+                                                                        ? 'rgba(245, 158, 11, 0.15)'
+                                                                        : 'rgba(239, 68, 68, 0.14)',
                                                                 color: p.warranty_summary.overall_status === 'active'
                                                                     ? '#10B981'
-                                                                    : p.warranty_summary.overall_status === 'hosting_required'
-                                                                      ? '#F59E0B'
-                                                                      : '#EF4444',
+                                                                    : p.warranty_summary.overall_status === 'scheduled'
+                                                                      ? '#3B82F6'
+                                                                      : p.warranty_summary.overall_status === 'hosting_required'
+                                                                        ? '#F59E0B'
+                                                                        : '#EF4444',
                                                             }}
                                                         >
                                                             {p.warranty_summary.overall_status === 'active'
                                                                 ? 'Active'
-                                                                : p.warranty_summary.overall_status === 'hosting_required'
-                                                                  ? 'Hosting Plan Unlocks Code Warranty'
-                                                                  : 'Expired'}
+                                                                : p.warranty_summary.overall_status === 'scheduled'
+                                                                  ? `Scheduled (Starts ${p.warranty_summary.base_start_date || ''})`
+                                                                  : p.warranty_summary.overall_status === 'hosting_required'
+                                                                    ? 'Hosting Plan Unlocks Code Warranty'
+                                                                    : 'Expired'}
                                                         </span>
                                                         {p.warranty_summary.effective_end_date && (
                                                             <span className="t-xs t-2">
