@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
 import PicaSelect from '@/components/ui/PicaSelect'
+import RichTextEditor from './components/RichTextEditor'
 import {
     apiGetProjects,
     apiGetClients,
@@ -45,6 +46,11 @@ const Projects = () => {
         start_date: '',
         deadline: '',
         progress: 10,
+        warranty_start_date: '',
+        warranty_end_date: '',
+        hosting_warranty_enabled: false,
+        hosting_warranty_months: 6,
+        warranty_terms: '',
     })
 
     const fetchAll = async () => {
@@ -93,6 +99,11 @@ const Projects = () => {
             start_date: new Date().toISOString().split('T')[0],
             deadline: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
             progress: 10,
+            warranty_start_date: '',
+            warranty_end_date: '',
+            hosting_warranty_enabled: false,
+            hosting_warranty_months: 6,
+            warranty_terms: '',
         })
         setDialogOpen(true)
     }
@@ -112,6 +123,11 @@ const Projects = () => {
             start_date: project.start_date ? project.start_date.split('T')[0] : '',
             deadline: project.deadline ? project.deadline.split('T')[0] : '',
             progress: project.progress || 0,
+            warranty_start_date: project.warranty_start_date ? String(project.warranty_start_date).split('T')[0] : '',
+            warranty_end_date: project.warranty_end_date ? String(project.warranty_end_date).split('T')[0] : '',
+            hosting_warranty_enabled: Boolean(project.hosting_warranty_enabled),
+            hosting_warranty_months: Number(project.hosting_warranty_months || 6),
+            warranty_terms: project.warranty_terms || '',
         })
         setDialogOpen(true)
     }
@@ -133,6 +149,11 @@ const Projects = () => {
                 start_date: formData.start_date ? formData.start_date.split('T')[0] : null,
                 deadline: formData.deadline ? formData.deadline.split('T')[0] : null,
                 progress: formData.progress === '' || formData.progress == null ? 0 : parseInt(formData.progress),
+                warranty_start_date: formData.warranty_start_date ? formData.warranty_start_date.split('T')[0] : null,
+                warranty_end_date: formData.warranty_end_date ? formData.warranty_end_date.split('T')[0] : null,
+                hosting_warranty_enabled: Boolean(formData.hosting_warranty_enabled),
+                hosting_warranty_months: Number(formData.hosting_warranty_months) || 6,
+                warranty_terms: formData.warranty_terms || '',
             }
             if (editingProject) {
                 await apiUpdateProject(editingProject.id, payload)
@@ -520,6 +541,66 @@ const Projects = () => {
                                         value={formData.description}
                                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                         placeholder="Project deliverables, repository links, tech stack details…"
+                                    />
+                                </div>
+
+                                <div className="field full" style={{ marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid var(--surface-3)' }}>
+                                    <label className="label" style={{ fontSize: '0.9rem' }}>Warranty &amp; Hosting Code Coverage</label>
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Warranty Start Date</label>
+                                    <input
+                                        type="date"
+                                        className="control"
+                                        value={formData.warranty_start_date}
+                                        onChange={(e) => setFormData({ ...formData, warranty_start_date: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Warranty End Date</label>
+                                    <input
+                                        type="date"
+                                        className="control"
+                                        value={formData.warranty_end_date}
+                                        onChange={(e) => setFormData({ ...formData, warranty_end_date: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="field full">
+                                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '0.75rem', background: 'var(--surface-2)', borderRadius: '8px' }}>
+                                        <label className="row gap-2" style={{ alignItems: 'center', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={formData.hosting_warranty_enabled}
+                                                onChange={(e) => setFormData({ ...formData, hosting_warranty_enabled: e.target.checked })}
+                                            />
+                                            Include One-Time Code Warranty on Hosting Plan Purchase
+                                        </label>
+                                        {formData.hosting_warranty_enabled && (
+                                            <div className="row gap-2" style={{ alignItems: 'center' }}>
+                                                <span className="t-xs t-2">Bonus Term (Months):</span>
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    max={120}
+                                                    className="control"
+                                                    style={{ width: '80px', height: '32px' }}
+                                                    value={formData.hosting_warranty_months}
+                                                    onChange={(e) => setFormData({ ...formData, hosting_warranty_months: e.target.value })}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="field full">
+                                    <label className="label">Warranty Terms (Displayed to Client via Link)</label>
+                                    <RichTextEditor
+                                        value={formData.warranty_terms}
+                                        onChange={(html) => setFormData((prev) => ({ ...prev, warranty_terms: html }))}
+                                        placeholder="Specify bug-fix scope, SLA, exclusions, and hosting code warranty conditions…"
                                     />
                                 </div>
                             </div>
