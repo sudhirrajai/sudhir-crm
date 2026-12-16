@@ -111,7 +111,9 @@ class Project extends Model
             $beforeEnd = !$baseEnd || $today->lte($baseEnd);
             $baseActive = $afterStart && $beforeEnd;
             if ($baseEnd) {
-                $baseDaysLeft = (int) $today->diffInDays($baseEnd, false);
+                $baseDaysLeft = $baseScheduled && $baseStart
+                    ? (int) $baseStart->diffInDays($baseEnd, false) + 1
+                    : (int) $today->diffInDays($baseEnd, false);
             }
         }
 
@@ -146,7 +148,7 @@ class Project extends Model
                     $hostingDaysLeft = 0;
                 } elseif ($hostingStart && $today->lt($hostingStart)) {
                     $hostingStatus = 'scheduled';
-                    $hostingDaysLeft = $hostingEnd ? (int) $today->diffInDays($hostingEnd, false) : null;
+                    $hostingDaysLeft = $hostingEnd ? ((int) $hostingStart->diffInDays($hostingEnd, false) + 1) : null;
                 } else {
                     $hostingStatus = 'active';
                     $hostingDaysLeft = $hostingEnd ? (int) $today->diffInDays($hostingEnd, false) : null;
