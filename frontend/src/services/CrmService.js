@@ -598,3 +598,10 @@ export async function apiUploadTrackerAttachment(formData) {
         headers: { 'Content-Type': 'multipart/form-data' },
     })
 }
+
+export async function apiShareProjectWarranty(projectId) {
+    return ApiService.fetchDataWithAxios({
+        url: `/projects/${projectId}/warranty/share`,
+        method: 'post',
+    })
+}

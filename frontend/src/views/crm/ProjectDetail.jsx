@@ -17,8 +17,9 @@ import {
     apiResumeTimeLog,
     apiStopTimeLog,
     apiDeleteTimeLog,
+    apiShareProjectWarranty,
 } from '@/services/CrmService'
-import { PiEyeBold } from 'react-icons/pi'
+import { PiEyeBold, PiShieldCheckFill, PiCopyBold, PiArrowSquareOutBold } from 'react-icons/pi'
 
 const PRIORITY_CLASSES = {
     high: 'is-high',
@@ -44,6 +45,16 @@ const ProjectDetail = () => {
 
     const [project, setProject] = useState(null)
     const [trackerConnected, setTrackerConnected] = useState(false)
+    const [warrantyModalOpen, setWarrantyModalOpen] = useState(false)
+    const [warrantySaving, setWarrantySaving] = useState(false)
+    const [warrantyCopied, setWarrantyCopied] = useState(false)
+    const [warrantyForm, setWarrantyForm] = useState({
+        warranty_start_date: '',
+        warranty_end_date: '',
+        hosting_warranty_enabled: false,
+        hosting_warranty_months: 6,
+        warranty_terms: '',
+    })
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(null)
@@ -955,6 +966,101 @@ const ProjectDetail = () => {
                     </div>
                 </section>
             </div>
+
+            {/* Compact Project & Code Warranty Strip */}
+            <section className="card mb-6" style={{ padding: '1rem 1.25rem' }} aria-label="Project Warranty">
+                {(() => {
+                    const w = project.warranty_summary || {}
+                    const statusLabel =
+                        w.overall_status === 'active'
+                            ? 'Warranty Active'
+                            : w.overall_status === 'hosting_required'
+                              ? 'Hosting Required for Code Warranty'
+                              : w.overall_status === 'expired'
+                                ? 'Warranty Expired'
+                                : 'Not Configured'
+                    const statusColors =
+                        w.overall_status === 'active'
+                            ? { bg: 'rgba(16, 185, 129, 0.14)', color: '#10B981' }
+                            : w.overall_status === 'hosting_required'
+                              ? { bg: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B' }
+                              : w.overall_status === 'expired'
+                                ? { bg: 'rgba(239, 68, 68, 0.14)', color: '#EF4444' }
+                                : { bg: 'var(--surface-3)', color: 'var(--text-2)' }
+                    return (
+                        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                            <div className="row gap-3" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.92rem' }}>
+                                    <PiShieldCheckFill style={{ color: w.is_covered ? '#10B981' : 'var(--text-3)', fontSize: '1.15rem' }} />
+                                    Warranty &amp; Code Coverage
+                                </span>
+                                <span className="pill" style={{ background: statusColors.bg, color: statusColors.color }}>
+                                    {statusLabel}
+                                </span>
+                                {(w.base_start_date || w.base_end_date) && (
+                                    <span className="t-xs t-2">
+                                        Base: {w.base_start_date || '—'} → {w.base_end_date || '—'}
+                                    </span>
+                                )}
+                                {w.hosting_warranty_enabled && (
+                                    <span className="pill" style={{ background: 'rgba(59, 130, 246, 0.12)', color: '#3B82F6' }}>
+                                        Hosting Bonus: {w.hosting_warranty_months} mo (1x){w.hosting_has_active_plan ? ' · Plan Active' : ' · Needs Hosting'}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="row gap-2 no-print" style={{ flexWrap: 'wrap' }}>
+                                {w.configured && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="btn btn--sm"
+                                            onClick={async () => {
+                                                try {
+                                                    const res = await apiShareProjectWarranty(project.id)
+                                                    const url = `${window.location.origin}${res.share_path}`
+                                                    await navigator.clipboard.writeText(url)
+                                                    setWarrantyCopied(true)
+                                                    setTimeout(() => setWarrantyCopied(false), 2000)
+                                                } catch (err) {
+                                                    alert(err?.message || 'Failed to copy warranty link')
+                                                }
+                                            }}
+                                        >
+                                            <PiCopyBold /> {warrantyCopied ? 'Copied Link!' : 'Copy Client Link'}
+                                        </button>
+                                        {w.warranty_token && (
+                                            <a
+                                                href={`/warranty/${w.warranty_token}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="btn btn--sm"
+                                            >
+                                                <PiArrowSquareOutBold /> View
+                                            </a>
+                                        )}
+                                    </>
+                                )}
+                                <button
+                                    type="button"
+                                    className="btn btn--primary btn--sm"
+                                    onClick={() => {
+                                        setWarrantyForm({
+                                            warranty_start_date: project.warranty_start_date ? String(project.warranty_start_date).slice(0, 10) : '',
+                                            warranty_end_date: project.warranty_end_date ? String(project.warranty_end_date).slice(0, 10) : '',
+                                            hosting_warranty_enabled: Boolean(project.hosting_warranty_enabled),
+                                            hosting_warranty_months: Number(project.hosting_warranty_months || 6),
+                                            warranty_terms: project.warranty_terms || '',
+                                        })
+                                        setWarrantyModalOpen(true)
+                                    }}
+                                >
+                                    {w.configured ? 'Edit Warranty' : '+ Add Warranty'}
+                                </button>
+                            </div>
+                        </div>
+                    )
+                })()}
+            </section>
 
             {/* Synced Project Tracker Kanban Board */}
             <div className="mb-6">
@@ -2275,6 +2381,113 @@ const ProjectDetail = () => {
 
             {/* Native File Viewer Modal */}
             <NativeFileViewer file={viewerFile} onClose={() => setViewerFile(null)} />
+
+            {/* Configure Project Warranty Modal */}
+            {warrantyModalOpen && (
+                <div className="modal-backdrop" onClick={() => setWarrantyModalOpen(false)}>
+                    <div className="modal" style={{ maxWidth: '680px', width: '95%' }} onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-head">
+                            <div>
+                                <h2 className="modal-title">Project &amp; Code Warranty</h2>
+                                <p className="modal-sub">Set warranty dates, one-time hosting code warranty bonus, and client-facing terms.</p>
+                            </div>
+                            <button type="button" className="icon-btn" onClick={() => setWarrantyModalOpen(false)}>×</button>
+                        </div>
+                        <form
+                            onSubmit={async (e) => {
+                                e.preventDefault()
+                                try {
+                                    setWarrantySaving(true)
+                                    await apiUpdateProject(project.id, {
+                                        warranty_start_date: warrantyForm.warranty_start_date || null,
+                                        warranty_end_date: warrantyForm.warranty_end_date || null,
+                                        hosting_warranty_enabled: Boolean(warrantyForm.hosting_warranty_enabled),
+                                        hosting_warranty_months: Number(warrantyForm.hosting_warranty_months) || 6,
+                                        warranty_terms: warrantyForm.warranty_terms || '',
+                                    })
+                                    const refreshed = await apiGetProject(project.id)
+                                    setProject(refreshed)
+                                    setWarrantyModalOpen(false)
+                                } catch (err) {
+                                    alert(err?.response?.data?.message || 'Failed to save warranty settings.')
+                                } finally {
+                                    setWarrantySaving(false)
+                                }
+                            }}
+                        >
+                            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                                <div className="form-grid">
+                                    <div className="field span-6">
+                                        <label className="label">Warranty Start Date</label>
+                                        <input
+                                            type="date"
+                                            className="control"
+                                            value={warrantyForm.warranty_start_date}
+                                            onChange={(e) => setWarrantyForm({ ...warrantyForm, warranty_start_date: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="field span-6">
+                                        <label className="label">Warranty End Date</label>
+                                        <input
+                                            type="date"
+                                            className="control"
+                                            value={warrantyForm.warranty_end_date}
+                                            onChange={(e) => setWarrantyForm({ ...warrantyForm, warranty_end_date: e.target.value })}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="card" style={{ padding: '0.85rem 1rem', background: 'var(--surface-2)' }}>
+                                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                        <label className="row gap-2" style={{ alignItems: 'center', cursor: 'pointer', fontWeight: 600, fontSize: '0.86rem' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={warrantyForm.hosting_warranty_enabled}
+                                                onChange={(e) => setWarrantyForm({ ...warrantyForm, hosting_warranty_enabled: e.target.checked })}
+                                            />
+                                            Include One-Time Code Warranty on Hosting Plan Purchase
+                                        </label>
+                                        {warrantyForm.hosting_warranty_enabled && (
+                                            <div className="row gap-2" style={{ alignItems: 'center' }}>
+                                                <label className="t-xs t-2">Bonus Term (Months):</label>
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    max={120}
+                                                    className="control"
+                                                    style={{ width: '84px', height: '32px' }}
+                                                    value={warrantyForm.hosting_warranty_months}
+                                                    onChange={(e) => setWarrantyForm({ ...warrantyForm, hosting_warranty_months: e.target.value })}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <p className="t-xs t-3" style={{ margin: '0.45rem 0 0' }}>
+                                        Dynamically activates for one term ({warrantyForm.hosting_warranty_months || 6} months) while the client maintains an active Hosting Subscription with you.
+                                    </p>
+                                </div>
+
+                                <div className="field">
+                                    <label className="label">Warranty &amp; Code Coverage Terms (Displayed to Client)</label>
+                                    <RichTextEditor
+                                        value={warrantyForm.warranty_terms}
+                                        onChange={(html) => setWarrantyForm((prev) => ({ ...prev, warranty_terms: html }))}
+                                        placeholder="Specify bug-fix scope, SLA, exclusions, and hosting-linked code warranty conditions…"
+                                    />
+                                </div>
+                            </div>
+                            <div className="modal-foot">
+                                <button type="button" className="btn" onClick={() => setWarrantyModalOpen(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn--primary" disabled={warrantySaving}>
+                                    {warrantySaving ? 'Saving…' : 'Save Warranty'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

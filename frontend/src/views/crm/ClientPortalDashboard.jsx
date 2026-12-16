@@ -5,7 +5,7 @@ import PicaSelect from '@/components/ui/PicaSelect'
 import NativeFileViewer, { getFileDownloadUrl } from './components/NativeFileViewer'
 import RichTextEditor from './components/RichTextEditor'
 import TrackerKanbanBoard from './components/TrackerKanbanBoard'
-import { PiEyeBold } from 'react-icons/pi'
+import { PiEyeBold, PiShieldCheckFill, PiArrowSquareOutBold } from 'react-icons/pi'
 
 const PORTAL_TOKEN_KEY = 'client_portal_token'
 
@@ -748,6 +748,60 @@ const ClientPortalDashboard = () => {
                                                 <span className="t-xs t-2">Verified</span>
                                             </section>
                                         </div>
+
+                                        {p.warranty_summary?.configured && (
+                                            <section className="card mb-6" style={{ padding: '0.95rem 1.2rem' }} aria-label="Project Warranty">
+                                                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                                    <div className="row gap-3" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.9rem' }}>
+                                                            <PiShieldCheckFill style={{ color: p.warranty_summary.is_covered ? '#10B981' : 'var(--text-3)', fontSize: '1.15rem' }} />
+                                                            Project &amp; Code Warranty
+                                                        </span>
+                                                        <span
+                                                            className="pill"
+                                                            style={{
+                                                                background: p.warranty_summary.overall_status === 'active'
+                                                                    ? 'rgba(16, 185, 129, 0.14)'
+                                                                    : p.warranty_summary.overall_status === 'hosting_required'
+                                                                      ? 'rgba(245, 158, 11, 0.15)'
+                                                                      : 'rgba(239, 68, 68, 0.14)',
+                                                                color: p.warranty_summary.overall_status === 'active'
+                                                                    ? '#10B981'
+                                                                    : p.warranty_summary.overall_status === 'hosting_required'
+                                                                      ? '#F59E0B'
+                                                                      : '#EF4444',
+                                                            }}
+                                                        >
+                                                            {p.warranty_summary.overall_status === 'active'
+                                                                ? 'Active'
+                                                                : p.warranty_summary.overall_status === 'hosting_required'
+                                                                  ? 'Hosting Plan Unlocks Code Warranty'
+                                                                  : 'Expired'}
+                                                        </span>
+                                                        {p.warranty_summary.effective_end_date && (
+                                                            <span className="t-xs t-2">
+                                                                Covered through {p.warranty_summary.effective_end_date}
+                                                            </span>
+                                                        )}
+                                                        {p.warranty_summary.hosting_warranty_enabled && (
+                                                            <span className="t-xs t-3">
+                                                                · +{p.warranty_summary.hosting_warranty_months} mo Hosting Code Warranty ({p.warranty_summary.hosting_has_active_plan ? 'Active' : 'Available with Hosting'})
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {p.warranty_summary.warranty_token && (
+                                                        <a
+                                                            href={`/warranty/${p.warranty_summary.warranty_token}`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="btn btn--sm"
+                                                        >
+                                                            <PiArrowSquareOutBold /> View Warranty &amp; Terms
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            </section>
+                                        )}
 
                                         {loadingProject ? (
                                             <div className="card mb-6" style={{ padding: 'var(--s-8)', textAlign: 'center' }}>

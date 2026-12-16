@@ -40,6 +40,8 @@ Route::apiResource('clients', ClientController::class);
 
 // Projects
 Route::apiResource('projects', ProjectController::class);
+Route::post('/projects/{project}/warranty/share', [ProjectController::class, 'shareWarranty']);
+Route::get('/public/warranty/{token}', [ProjectController::class, 'publicWarranty']);
 Route::get('/projects/{project}/time-logs', [TimeLogController::class, 'index']);
 Route::post('/projects/{project}/time-logs', [TimeLogController::class, 'store']);
 Route::put('/time-logs/{timeLog}', [TimeLogController::class, 'update']);

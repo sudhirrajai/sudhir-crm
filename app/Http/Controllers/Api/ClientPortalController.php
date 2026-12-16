@@ -149,6 +149,13 @@ class ClientPortalController extends Controller
         $project->milestones = $project->milestones ?? [];
         $project->tasks = $this->filterClientTasks($project->tasks ?? [], $client->id);
 
+        if (
+            empty($project->warranty_token) &&
+            ($project->warranty_start_date || $project->warranty_end_date || $project->hosting_warranty_enabled || !empty($project->warranty_terms))
+        ) {
+            $project->ensureWarrantyToken();
+        }
+
         foreach ($project->invoices as $inv) {
             if (empty($inv->share_token)) {
                 $inv->share_token = Str::random(32);

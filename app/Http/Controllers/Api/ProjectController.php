@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Document;
 use App\Models\CrmFile;
+use App\Models\CrmSetting;
 use App\Services\TrackerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -45,6 +46,11 @@ class ProjectController extends Controller
             'progress' => 'integer|min:0|max:100',
             'tasks' => 'nullable|array',
             'milestones' => 'nullable|array',
+            'warranty_start_date' => 'nullable|date',
+            'warranty_end_date' => 'nullable|date',
+            'hosting_warranty_enabled' => 'nullable|boolean',
+            'hosting_warranty_months' => 'nullable|integer|min:1|max:120',
+            'warranty_terms' => 'nullable|string',
         ]);
 
         $validated['milestones'] = $validated['milestones'] ?? [];
@@ -118,6 +124,11 @@ class ProjectController extends Controller
             'progress' => 'nullable|integer|min:0|max:100',
             'tasks' => 'nullable|array',
             'milestones' => 'nullable|array',
+            'warranty_start_date' => 'nullable|date',
+            'warranty_end_date' => 'nullable|date',
+            'hosting_warranty_enabled' => 'nullable|boolean',
+            'hosting_warranty_months' => 'nullable|integer|min:1|max:120',
+            'warranty_terms' => 'nullable|string',
         ]);
 
         // Auto-recalculate progress if tasks are sent
@@ -135,6 +146,13 @@ class ProjectController extends Controller
 
         $project->update($validated);
 
+        if (
+            empty($project->warranty_token) &&
+            ($project->warranty_start_date || $project->warranty_end_date || $project->hosting_warranty_enabled || !empty($project->warranty_terms))
+        ) {
+            $project->ensureWarrantyToken();
+        }
+
         try {
             app(TrackerService::class)->syncProject($project);
         } catch (\Throwable $e) {
@@ -149,5 +167,35 @@ class ProjectController extends Controller
     {
         $project->delete();
         return response()->json(['message' => 'Project deleted successfully']);
+    }
+
+    public function shareWarranty(Project $project): JsonResponse
+    {
+        $token = $project->ensureWarrantyToken();
+        return response()->json([
+            'warranty_token' => $token,
+            'share_path' => '/warranty/' . $token,
+        ]);
+    }
+
+    public function publicWarranty(string $token): JsonResponse
+    {
+        $project = Project::with('client:id,name,company_name,email')
+            ->where('warranty_token', $token)
+            ->firstOrFail();
+
+        return response()->json([
+            'project' => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'status' => $project->status,
+                'start_date' => $project->start_date?->format('Y-m-d'),
+                'deadline' => $project->deadline?->format('Y-m-d'),
+                'warranty_terms' => $project->warranty_terms,
+                'warranty_summary' => $project->warranty_summary,
+                'client' => $project->client,
+            ],
+            'studio' => CrmSetting::get('profile_settings', []),
+        ]);
     }
 }

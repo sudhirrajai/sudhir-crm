@@ -38,6 +38,12 @@ const authRoute = [
         authority: [],
     },
     {
+        key: 'sharedWarranty',
+        path: `/warranty/:token`,
+        component: lazy(() => import('@/views/crm/SharedWarranty')),
+        authority: [],
+    },
+    {
         key: 'clientPortalLogin',
         path: `/client-portal/login`,
         component: lazy(() => import('@/views/crm/ClientPortalLogin')),
